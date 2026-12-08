@@ -64,7 +64,7 @@ def read_csv_safely(csv_path: Path) -> pd.DataFrame:
     coerced into NaN; genuinely empty cells remain '' for explicit missing checks.
     """
     if not csv_path.is_file():
-        raise FileNotFoundError(f"Dataset CSV not found at {csv_path}.")
+        raise FileNotFoundError(f"Dataset CSV '{csv_path.name}' was not found.")
 
     raw = csv_path.read_bytes()
     text = _decode_raw_csv_bytes(raw)

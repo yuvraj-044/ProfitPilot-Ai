@@ -106,7 +106,7 @@ export function SettingsView() {
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-border-subtle pb-3">
             <CardHeading>Workspace Analytical Thresholds</CardHeading>
-            <Badge variant="neutral">Persistence Phase 4+</Badge>
+            <Badge variant="neutral">Server-Managed Defaults</Badge>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -144,9 +144,9 @@ export function SettingsView() {
               variant="secondary"
               size="sm"
               disabled
-              title="Settings persistence endpoint connects in Phase 4+"
+              title="Thresholds are passed dynamically per Analytics and ML request"
             >
-              Save Preferences (Phase 4+)
+              Configured via Analytics &amp; ML Views
             </Button>
           </div>
         </Card>

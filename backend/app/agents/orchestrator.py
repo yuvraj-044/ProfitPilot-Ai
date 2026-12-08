@@ -87,8 +87,23 @@ class AIOrchestrator:
         active_filters = filters or AnalyticsFilterParams()
 
         # Resolve or create isolated conversation
+        dataset_switched_note: str | None = None
         if conversation_id:
             conversation = self._conversations.get_conversation(db, conversation_id)
+            if (
+                conversation.dataset_id is not None
+                and conversation.dataset_id != dataset.id
+            ):
+                prev_label = (
+                    conversation.dataset_name_snapshot
+                    or f"dataset #{conversation.dataset_id}"
+                )
+                dataset_switched_note = (
+                    f"Active dataset switched during this conversation from '{prev_label}' "
+                    f"to '{dataset.original_filename}' (#{dataset.id}); current metrics reflect #{dataset.id}."
+                )
+                conversation.dataset_id = dataset.id
+                conversation.dataset_name_snapshot = dataset.original_filename
         else:
             conversation = self._conversations.create_conversation(
                 db,
@@ -191,6 +206,8 @@ class AIOrchestrator:
         parsed = parse_and_validate_llm_output(llm_raw["content"])
 
         merged_limitations = list(parsed.limitations)
+        if dataset_switched_note:
+            merged_limitations.insert(0, dataset_switched_note)
         for lim in python_limitations:
             if lim not in merged_limitations:
                 merged_limitations.append(lim)

@@ -145,8 +145,14 @@ class StorageService:
         return display_filename, stored_filename, final_path, total_bytes
 
     def resolve_managed_file(self, stored_path_str: str) -> Path:
-        """Resolve a persisted dataset file path safely."""
+        """Resolve a persisted dataset file path strictly within managed storage or sample CSV."""
         candidate = Path(stored_path_str).resolve()
+        sample_path = Path(self._settings.sample_dataset_path).resolve()
+        upload_dir = self.upload_dir
+        if candidate != sample_path and upload_dir not in candidate.parents:
+            raise StorageSecurityError(
+                "Refusing to access dataset file outside managed storage."
+            )
         if not candidate.is_file():
             raise FileNotFoundError("Dataset file is missing from storage.")
         return candidate

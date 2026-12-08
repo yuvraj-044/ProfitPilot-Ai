@@ -30,6 +30,7 @@ import {
   SupportingText,
 } from "@/components/ui/Typography";
 import { useAnalyticsFilters } from "@/hooks/useAnalyticsFilters";
+import { useSystemStatus } from "@/hooks/useSystemStatus";
 import { apiClient } from "@/lib/api";
 import type {
   AIStatusResponse,
@@ -66,7 +67,8 @@ function formatEvidenceValue(
 }
 
 export function AssistantView() {
-  const { filters, activeFilterCount } = useAnalyticsFilters();
+  const { activeDataset } = useSystemStatus();
+  const { filters, activeFilterCount, resetFilters } = useAnalyticsFilters();
 
   const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
   const [conversations, setConversations] = useState<ConversationSummaryResponse[]>([]);
@@ -104,7 +106,7 @@ export function AssistantView() {
 
   useEffect(() => {
     void loadWorkspace();
-  }, [loadWorkspace]);
+  }, [activeDataset?.id, loadWorkspace]);
 
   const selectConversation = async (convId: string) => {
     setConvLoading(true);
@@ -208,9 +210,14 @@ export function AssistantView() {
                   : "Groq Not Configured"}
             </Badge>
             {activeFilterCount > 0 && (
-              <Badge variant="informational">
-                {activeFilterCount} Analytics Filter{activeFilterCount > 1 ? "s" : ""} Applied
-              </Badge>
+              <>
+                <Badge variant="informational">
+                  {activeFilterCount} Analytics Filter{activeFilterCount > 1 ? "s" : ""} Applied
+                </Badge>
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  Clear Filters
+                </Button>
+              </>
             )}
           </div>
           <PageHeading className="mt-1">AI Business Assistant</PageHeading>

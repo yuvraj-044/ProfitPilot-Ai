@@ -53,7 +53,7 @@ def get_health(
         )
     else:
         dataset_detail = (
-            f"Sample dataset CSV missing at {dataset_service.sample_csv_path}."
+            f"Sample dataset CSV '{dataset_service.sample_csv_path.name}' is missing."
         )
 
     groq_status = groq_client.get_config_status()

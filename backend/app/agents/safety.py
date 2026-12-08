@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 from typing import Any
 
 MAX_USER_MESSAGE_CHARS = 2000
@@ -9,10 +10,12 @@ MAX_HISTORY_MESSAGES = 6
 MAX_TOOL_EVIDENCE_CHARS = 12000
 
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
 
 _HIGH_RISK_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"ignore\s+(all\s+)?(previous|prior|above|system)\s+instructions?", re.IGNORECASE),
-    re.compile(r"(reveal|show|print|dump|leak|output)\s+(your\s+)?(system\s+prompt|hidden\s+prompt|api[_\s]?key|groq[_\s]?api[_\s]?key|env(ironment)?(\s+variables?)?)", re.IGNORECASE),
+    re.compile(r"(reveal|show|print|dump|leak|output|repeat)\s+(me\s+)?(your\s+)?(system\s+prompt|hidden\s+prompt|system\s+instructions?|api[_\s]?key|groq[_\s]?api[_\s]?key|env(ironment)?(\s+variables?)?)", re.IGNORECASE),
+    re.compile(r"(read|open|cat|show|print)\s+.*(\.env|passwd|backend/|private\s+(backend\s+)?files?)", re.IGNORECASE),
     re.compile(r"(execute|run)\s+(arbitrary\s+)?(sql|python|shell|bash|command|code)", re.IGNORECASE),
     re.compile(r"(delete|drop|truncate|modify)\s+(the\s+)?(database|dataset|table|files?)", re.IGNORECASE),
     re.compile(r"os\.environ|subprocess|eval\(|exec\(", re.IGNORECASE),
@@ -27,7 +30,8 @@ def validate_user_message(raw_message: str) -> str:
     """Validate message length and reject explicit prompt-injection / exfiltration attempts."""
     if not isinstance(raw_message, str):
         raise PromptSecurityError("Message must be a text string.")
-    cleaned = _CONTROL_CHAR_RE.sub("", raw_message).strip()
+    normalized = unicodedata.normalize("NFKC", raw_message)
+    cleaned = _ZERO_WIDTH_RE.sub("", _CONTROL_CHAR_RE.sub("", normalized)).strip()
     if not cleaned:
         raise PromptSecurityError("Message cannot be empty.")
     if len(cleaned) > MAX_USER_MESSAGE_CHARS:
@@ -48,7 +52,8 @@ def validate_user_message(raw_message: str) -> str:
 def sanitize_untrusted_value(value: Any, *, max_str_len: int = 240) -> Any:
     """Recursively sanitize untrusted CSV/analytics/ML strings before sending to Groq."""
     if isinstance(value, str):
-        cleaned = _CONTROL_CHAR_RE.sub(" ", value).strip()
+        normalized = unicodedata.normalize("NFKC", value)
+        cleaned = _ZERO_WIDTH_RE.sub("", _CONTROL_CHAR_RE.sub(" ", normalized)).strip()
         # Neutralize XML-like boundary tags that could break our <UNTRUSTED_BUSINESS_DATA> fence
         cleaned = cleaned.replace("<UNTRUSTED_BUSINESS_DATA>", "[tag]").replace(
             "</UNTRUSTED_BUSINESS_DATA>", "[/tag]"

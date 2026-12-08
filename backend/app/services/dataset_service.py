@@ -153,7 +153,7 @@ class DatasetService:
                 file_path=csv_path.name,
                 registered_in_db=registered,
                 is_valid=False,
-                error=f"Sample dataset CSV not found at {csv_path}.",
+                error=f"Sample dataset CSV '{csv_path.name}' was not found.",
             )
 
         try:
@@ -335,7 +335,7 @@ class DatasetService:
         if not summary.available:
             raise DatasetNotFoundError(
                 summary.error
-                or f"Sample dataset CSV not found at {self.sample_csv_path}."
+                or f"Sample dataset CSV '{self.sample_csv_path.name}' was not found."
             )
         if not summary.is_valid:
             raise DatasetValidationError(
