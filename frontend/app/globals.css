@@ -3,17 +3,89 @@
 @tailwind utilities;
 
 :root {
+  /* Brand & Palette */
   --color-canvas: #f4f0e8;
   --color-ink: #24251f;
   --color-signal: #c6f36b;
   --color-alert: #e76b4a;
   --color-accent: #806b86;
+
+  /* Surfaces */
+  --bg-primary: #f4f0e8;
+  --bg-elevated: #faf8f3;
+  --bg-secondary: #eae4d8;
+  --bg-tertiary: #ddd5c4;
+  --bg-inverted: #24251f;
+
+  /* Text (WCAG AA >= 4.5:1 on ivory & secondary surfaces) */
+  --text-primary: #24251f;
+  --text-secondary: #4b4d44;
+  --text-muted: #5e6056;
+  --text-inverted: #f4f0e8;
+  --text-signal: #233a00;
+  --text-alert: #7a2e1a;
+  --text-plum: #4a3a50;
+  --text-warning: #6e4b00;
+
+  /* Borders */
+  --border-subtle: #cfc7b5;
+  --border-default: #b0a898;
+  --border-strong: #24251f;
+  --border-focus: #24251f;
+  --border-error: #e76b4a;
+
+  /* Semantic States */
+  --status-success-bg: rgba(198, 243, 107, 0.28);
+  --status-success-border: #7da83b;
+  --status-warning-bg: rgba(244, 185, 66, 0.2);
+  --status-warning-border: #d49b27;
+  --status-critical-bg: rgba(231, 107, 74, 0.16);
+  --status-critical-border: #e76b4a;
+  --status-info-bg: rgba(128, 107, 134, 0.15);
+  --status-info-border: #806b86;
+
+  /* Radii & Shadows */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --shadow-subtle: 0 1px 2px rgba(36, 37, 31, 0.04);
+  --shadow-sm: 0 2px 6px rgba(36, 37, 31, 0.06);
+  --shadow-md: 0 8px 20px rgba(36, 37, 31, 0.09);
+
+  /* Motion */
+  --duration-instant: 50ms;
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 350ms;
+
+  /* Z-index layers */
+  --z-sticky: 20;
+  --z-topbar: 30;
+  --z-drawer: 40;
+  --z-dropdown: 45;
+  --z-modal: 50;
+  --z-toast: 60;
 }
 
-body {
-  background-color: var(--color-canvas);
-  color: var(--color-ink);
-  font-feature-settings: "liga" 1, "kern" 1;
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-feature-settings: "liga" 1, "kern" 1;
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -21,6 +93,8 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
