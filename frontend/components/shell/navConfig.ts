@@ -9,6 +9,7 @@ import {
   Package,
   Settings,
   SlidersHorizontal,
+  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -97,6 +98,17 @@ export const NAV_ITEMS: NavItemConfig[] = [
     description:
       "Stock indicators, reorder levels, product operations, and employee sales target performance.",
     icon: Package,
+  },
+  {
+    id: "predictions",
+    href: "/predictions",
+    label: "Predictive Intelligence",
+    shortLabel: "Predictions",
+    group: "Intelligence & Planning",
+    phaseBadge: "ML",
+    description:
+      "Sales forecasting, customer inactivity risk, anomaly detection, demand prediction, and model registry.",
+    icon: Sparkles,
   },
   {
     id: "assistant",

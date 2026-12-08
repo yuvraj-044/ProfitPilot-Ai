@@ -54,6 +54,10 @@ class Settings(BaseSettings):
         default=BACKEND_DIR / "storage" / "uploads",
         alias="UPLOAD_DIR",
     )
+    model_dir: Path = Field(
+        default=BACKEND_DIR / "storage" / "models",
+        alias="MODEL_DIR",
+    )
     max_upload_size_mb: int = Field(default=25, alias="MAX_UPLOAD_SIZE_MB")
     max_upload_size_bytes_override: int | None = Field(
         default=None, alias="MAX_UPLOAD_SIZE_BYTES"
@@ -63,6 +67,14 @@ class Settings(BaseSettings):
     def resolved_upload_dir(self) -> Path:
         """Return absolute path to the backend upload storage directory."""
         path = Path(self.upload_dir)
+        if not path.is_absolute():
+            return (BACKEND_DIR / path).resolve()
+        return path.resolve()
+
+    @property
+    def resolved_model_dir(self) -> Path:
+        """Return absolute path to the trusted backend ML model artifact directory."""
+        path = Path(self.model_dir)
         if not path.is_absolute():
             return (BACKEND_DIR / path).resolve()
         return path.resolve()

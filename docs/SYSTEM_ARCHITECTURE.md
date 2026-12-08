@@ -578,3 +578,18 @@ NEXT_PUBLIC_APP_NAME=ProfitPilot AI
 - **Frontend Analytics Layer**:
   - Shared `AnalyticsFilterProvider` (`frontend/hooks/useAnalyticsFilters.tsx`) synchronizes filter selections across views and resets automatically when the active dataset changes.
   - Typed methods in `frontend/lib/api.ts` and `frontend/types/api.ts` connect all 5 dashboard views directly to FastAPI `/api/analytics/*` routes.
+
+
+---
+
+## Phase 6 Implemented Machine Learning Architecture
+
+- **ML Package (`backend/app/ml/`)**:
+  - `preprocessing.py`: Required column checks via `prepare_analytics_dataframe`, minimum sample validation (`InsufficientDataError`), parameter bounds (`InvalidMLRequestError`), and concurrency error (`DuplicateTrainingJobError`).
+  - `feature_engineering.py`: Continuous calendar series builder (`build_sales_series`, `build_sku_weekly_series`) and `.shift(1)` causal lag/rolling feature engineering preventing future-data leakage.
+  - `forecasting.py`: Chronological 80/20 holdout evaluation comparing `RandomForestRegressor` (wrapped in a `SimpleImputer` `Pipeline`) against `PreviousPeriodBaseline` and `MovingAverageBaseline`; automatically selects `RandomForestRegressor` only if holdout RMSE improves on baselines. Uncertainty bounds use `+/-1.96 * holdout_residual_std * sqrt(step)` clamped >= 0.
+  - `customer_risk.py`: Rule-based inactivity indicators informed by empirical inter-purchase gap percentiles (`p50`, `p75`, `p90`) relative to dataset `reference_date` (never claims supervised churn prediction without churn labels).
+  - `anomaly_detection.py`: Unsupervised `IsolationForest(random_state=42)` wrapped in `SimpleImputer + StandardScaler` `Pipeline` over strictly numeric business metrics (`transaction` or `daily` granularity), excluding raw identifiers and explaining outliers via feature deviations.
+  - `demand_prediction.py`: Per-SKU weekly demand forecasting evaluating `RandomForestRegressor` vs 4-week moving average baseline on chronological holdout, skipping sparse SKUs (`< 12` active weeks or `< 20` timeline weeks) cleanly.
+  - `evaluation.py`: Reusable regression (`MAE`, `MSE`, `RMSE`, variance-guarded `R²`, zero-guarded `MAPE`), classification (ready for future labelled data), and descriptive anomaly validation.
+  - `model_registry.py` & `model_service.py`: `MLModelRecord` (`ml_models` table in SQLite) paired with atomic server-controlled `.joblib` artifacts inside `settings.resolved_model_dir` (never exposes filesystem paths) and per-`(dataset_id, model_name)` concurrency locks.

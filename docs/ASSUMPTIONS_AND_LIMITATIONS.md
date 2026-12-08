@@ -222,3 +222,14 @@ This document captures explicit assumptions, known limitations, and open decisio
 - **Discount Observations**: Discount bucket comparisons (`No Discount`, `Low/Standard`, `High Discount >= threshold_pct`) summarize historical associations and do not imply causal price elasticity.
 - **Customer Recency Baseline**: `days_since_last_order` is calculated relative to the latest `order_date` (`reference_date`) in the active dataset slice rather than wall-clock today, keeping historical demo datasets meaningful.
 - **Inventory & Operations Disclaimers**: Stock indicators are point-in-time order snapshots broken deterministically on same-date ties (`same_date_tie_products` surfaced in warnings). Turnover, DOH, stockout dates, and monthly target attainment are intentionally omitted.
+
+
+---
+
+## Phase 6 Machine Learning Scope, Methodology & Limitations
+
+- **Single-Year Seasonality Constraint**: The bundled retail dataset covers calendar year `2025` only (`2025-01-01` to `2025-12-31`). Multi-year seasonal cycles and annual holiday interactions cannot be empirically learned or verified from one year of data; forecast responses always attach an explicit single-year warning.
+- **No Labelled Churn Ground Truth**: Because the dataset contains no verified customer churn indicator, ProfitPilot AI does **not** train a supervised churn classifier. Customer risk uses transparent rule-based inactivity thresholds informed by observed inter-purchase gap percentiles (`p50`/`p75`/`p90`).
+- **Unsupervised Anomaly Interpretation**: Isolation Forest has no ground-truth fraud/error labels; supervised accuracy/precision/recall are not reported, and flagged items are presented as statistical outliers requiring human review rather than causal root-cause assertions.
+- **Demand Prediction Exclusions**: SKU demand models predict weekly order quantities only and ignore `stock_on_hand_at_order`. SKUs with fewer than `12` active weeks or `20` timeline weeks are marked `insufficient` rather than receiving fabricated estimates.
+- **Trusted Artifact Persistence**: Models serialize exclusively via `joblib` under server-controlled UUID filenames in `MODEL_DIR`; user-uploaded model artifacts are never supported or deserialized.

@@ -84,7 +84,8 @@ def _migrate_legacy_datasets_table(target_engine: Engine) -> None:
 
 def init_db(target_engine: Engine | None = None) -> None:
     """Create all database tables registered on Base metadata."""
-    import app.models.dataset  # noqa: F401
+    import app.models.dataset
+    import app.models.ml_model  # noqa: F401
 
     chosen_engine = target_engine or engine
     Base.metadata.create_all(bind=chosen_engine)

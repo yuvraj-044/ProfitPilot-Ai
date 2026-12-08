@@ -292,3 +292,14 @@ This document catalogs all features for ProfitPilot AI, clearly separating **MVP
 - **Customer Intelligence (`/customers`)**: Unique vs. repeat customers (`nunique(order_id) > 1`), segment mix, and top revenue customer accounts with recency measured against dataset `reference_date`.
 - **Inventory & Operations (`/inventory`)**: Illustrative latest-snapshot inventory status (`out_of_stock_snapshot`, `at_or_below_reorder`, `near_reorder_buffer`, `healthy_snapshot`), reorder watchlist, and per-employee order handling summaries (excluding missing hours from totals).
 - **Shared Cross-Page Filtering**: Unified 10-dimension filtering (`start_date`, `end_date`, `region`, `city`, `category`, `product`, `sales_channel`, `customer_segment`, `payment_method`, `marketing_campaign`, preserving `"None"`).
+
+
+---
+
+## Phase 6 Implemented Predictive Intelligence Features
+
+- **Sales Forecasting (`/predictions` — Sales Forecasting tab)**: Daily and weekly revenue forecasting using strictly chronological train/test evaluation, automatic baseline comparison (`RandomForestRegressor` vs Moving Average / Persistence), empirical holdout uncertainty bounds, and explicit single-year seasonality warnings.
+- **Customer Inactivity Risk (`/predictions` — Customer Inactivity Risk tab)**: Transparent rule-based inactivity categorization (`Recently Active`, `Watchlist`, `Inactivity Risk`, `Long Inactive`) using empirical purchase-gap percentiles (`p50`/`p75`/`p90`), configurable thresholds, risk score breakdown, search/filtering, and explicit disclosure that results are inactivity indicators rather than supervised churn predictions.
+- **Anomaly Detection (`/predictions` — Anomaly Detection tab)**: Unsupervised Isolation Forest detection at transaction or daily aggregate level with contamination controls, score ranking, observed metric snapshots, and human-readable investigation notes.
+- **Product Demand Prediction (`/predictions` — Product Demand tab)**: Per-SKU weekly quantity forecasting using order history (ignoring `stock_on_hand_at_order`), skipping sparse SKUs with clear sufficiency explanations.
+- **Model Registry & Evaluation (`/predictions` — Model Registry tab)**: Auditable model registry showing model name, algorithm, version, status (`ready`, `baseline_selected`, `failed`, `superseded`), dataset ID, train/test sample counts, feature lists, evaluation metrics, and limitations.

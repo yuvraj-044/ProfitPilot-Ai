@@ -18,6 +18,7 @@ def test_settings(tmp_path: Path) -> Settings:
     """Return isolated test settings pointing to temp SQLite DB, upload dir, and sample CSV."""
     db_file = tmp_path / "test_profitpilot.db"
     upload_dir = tmp_path / "uploads"
+    model_dir = tmp_path / "models"
     return Settings(
         APP_NAME="ProfitPilot AI",
         APP_ENV="test",
@@ -27,6 +28,7 @@ def test_settings(tmp_path: Path) -> Settings:
         GROQ_BASE_URL="https://api.groq.com/openai/v1",
         SAMPLE_DATASET_PATH=REPO_ROOT / "sample_data" / "profitpilot_retail_business.csv",
         UPLOAD_DIR=upload_dir,
+        MODEL_DIR=model_dir,
         MAX_UPLOAD_SIZE_MB=25,
     )
 
@@ -64,14 +66,17 @@ def client(
     """Return a FastAPI TestClient wired to an isolated test DB and temp upload directory."""
     from app.api import datasets as datasets_api
     from app.api import health as health_api
+    from app.api import ml as ml_api
     from app.core import config as config_mod
     from app.core import database as database_mod
     from app.core.groq_client import GroqClient
+    from app.ml.model_service import MLModelService
     from app.services.dataset_service import DatasetService
 
     monkeypatch.setattr(config_mod, "get_settings", lambda: test_settings)
     monkeypatch.setattr(health_api, "get_settings", lambda: test_settings)
     monkeypatch.setattr(datasets_api, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(ml_api, "get_settings", lambda: test_settings)
     monkeypatch.setattr(
         database_mod,
         "check_db_connection",
@@ -94,6 +99,9 @@ def client(
     )
     app.dependency_overrides[datasets_api.get_dataset_service] = (
         lambda: DatasetService(settings=test_settings)
+    )
+    app.dependency_overrides[ml_api.get_ml_service] = (
+        lambda: MLModelService(settings=test_settings)
     )
 
     with TestClient(app) as test_client:

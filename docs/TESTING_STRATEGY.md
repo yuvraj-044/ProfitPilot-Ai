@@ -707,3 +707,17 @@ cd frontend && npm run lint && npm run typecheck && npm run build
 
 - `backend/tests/test_analytics_unit.py`: Deterministic unit tests against controlled synthetic DataFrames covering KPI formulas, half-vs-half and equal-length period comparisons, `"None"` campaign filter preservation, blank-vs-zero non-imputation, customer repeat counting (`nunique(order_id) > 1`), inventory same-date tie reporting, operations missing-hours exclusion, configurable insight thresholds, and `MissingRequiredColumnsError`.
 - `backend/tests/test_analytics_api.py`: FastAPI `TestClient` integration tests verifying `404` without active dataset, `200` across all 20 `/api/analytics/*` endpoints against the bundled sample CSV with exact arithmetic reconciliation (`3485772.60` revenue, `1911525.00` COGS, `1574247.60` gross profit, `70192.72` shipping, `59978.28` OpEx, `1444076.60` net profit, `307640.40` discounts), `"None"` filter (`684` rows), empty filtered range (`0` rows, `200`), invalid filters (`422`), and arbitrary CSV missing required columns (`422`).
+
+
+---
+
+## Phase 6 Machine Learning Verification Suite (`backend/tests/`)
+
+- `backend/tests/test_ml_unit.py`:
+  - Sales forecasting: continuous calendar aggregation, causal `.shift(1)` non-leakage invariance test (mutating future row leaves prior features identical), chronological holdout evaluation, zero-actual MAPE suppression, insufficient history (`InsufficientDataError`), invalid horizon (`InvalidMLRequestError`), single-year seasonality warning.
+  - Customer inactivity risk: recency relative to `reference_date`, exclusion tracking for blank `customer_id` and invalid `order_date`, percentile-informed vs fallback thresholds, invalid threshold ordering rejection (`InvalidMLRequestError`).
+  - Anomaly detection: synthetic outlier detection on controlled orders, missing feature exclusion, minimum sample enforcement, reproducible results with `random_state=42`, absence of supervised accuracy metrics.
+  - Demand prediction: per-SKU weekly aggregation, sufficient vs sparse SKU separation, chronological holdout evaluation.
+  - Model registry: SQLite `MLModelRecord` persistence, atomic `joblib` write/load, path-exposure prevention, missing artifact error (`ModelArtifactError`), path-traversal rejection (`ModelNotFoundError`).
+- `backend/tests/test_ml_api.py`:
+  - Full integration test of all 12 `/api/ml/*` endpoints with active sample dataset (`1,500` rows), missing-dataset `404` behavior, invalid parameter `422` behavior, and small uploaded CSV failure logging (`status="failed"` persisted in registry).

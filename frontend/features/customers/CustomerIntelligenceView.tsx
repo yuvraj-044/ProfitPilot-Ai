@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Repeat, UserCheck, Users } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Repeat, UserCheck, Users } from "lucide-react";
 
 import { AnalyticsFilterBar } from "@/components/bi/AnalyticsFilterBar";
 import {
@@ -20,6 +21,7 @@ import {
 import { ErrorState, LoadingSkeleton } from "@/components/feedback/Feedback";
 import { Tabs } from "@/components/navigation/Navigation";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card, MetricCard } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Input";
 import {
@@ -153,16 +155,23 @@ export function CustomerIntelligenceView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <OverlineLabel>Analytics &amp; Operations</OverlineLabel>
-          <Badge variant="success">Python Engine Connected</Badge>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <OverlineLabel>Analytics &amp; Operations</OverlineLabel>
+            <Badge variant="success">Python Engine Connected</Badge>
+          </div>
+          <PageHeading className="mt-1">Customer Intelligence</PageHeading>
+          <SupportingText className="mt-1">
+            Unique customer cohorts, repeat-order behavior, segment contribution,
+            and top customer revenue concentration.
+          </SupportingText>
         </div>
-        <PageHeading className="mt-1">Customer Intelligence</PageHeading>
-        <SupportingText className="mt-1">
-          Unique customer cohorts, repeat-order behavior, segment contribution,
-          and top customer revenue concentration.
-        </SupportingText>
+        <Link href="/predictions?tab=inactivity">
+          <Button variant="secondary" size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
+            Inactivity Risk Indicators
+          </Button>
+        </Link>
       </div>
 
       <AnalyticsFilterBar

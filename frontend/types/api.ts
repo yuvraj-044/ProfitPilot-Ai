@@ -706,3 +706,286 @@ export interface InsightsResponse extends AnalyticsEnvelope {
   insights: BusinessInsightItem[];
 }
 
+// =============================================================================
+// Phase 6: Machine Learning & Predictive Intelligence Contracts
+// =============================================================================
+
+export type ForecastGranularity = "daily" | "weekly";
+export type AnomalyGranularity = "transaction" | "daily";
+
+export interface RegisteredModelInfo {
+  model_id: string;
+  model_name: string;
+  model_type: string;
+  model_version: string;
+  dataset_id: number;
+  status: "training" | "ready" | "baseline_selected" | "failed" | "superseded";
+  is_active: boolean;
+  training_started_at: string;
+  training_completed_at: string | null;
+  training_period_start: string | null;
+  training_period_end: string | null;
+  training_sample_count: number;
+  test_sample_count: number;
+  features: string[];
+  metrics: Record<string, unknown>;
+  parameters: Record<string, unknown>;
+  warnings: string[];
+  limitations: string | null;
+  artifact_available: boolean;
+  failure_reason: string | null;
+}
+
+export interface MLStatusResponse {
+  active_dataset_available: boolean;
+  dataset_id: number | null;
+  dataset_name: string | null;
+  detail: string;
+  models: Record<string, RegisteredModelInfo | null>;
+  in_progress_jobs: string[];
+}
+
+export interface RegressionEvaluationMetrics {
+  mae: number;
+  mse: number;
+  rmse: number;
+  r2: number | null;
+  mape_pct: number | null;
+  r2_note?: string | null;
+  mape_note?: string | null;
+}
+
+export interface ForecastEvaluationReport {
+  dataset_id: number;
+  model_name: string;
+  model_type: string;
+  model_version: string;
+  training_sample_count: number;
+  test_sample_count: number;
+  split_methodology: string;
+  features: string[];
+  metrics: RegressionEvaluationMetrics;
+  baseline_comparison?: {
+    previous_period_baseline: RegressionEvaluationMetrics;
+    moving_average_baseline: RegressionEvaluationMetrics;
+    random_forest_candidate: RegressionEvaluationMetrics;
+    selected_model: string;
+    outperformed_baseline: boolean;
+  } | null;
+  limitations: string;
+}
+
+export interface ForecastTrainResponse {
+  success: boolean;
+  dataset_id: number;
+  dataset_name: string;
+  model: RegisteredModelInfo;
+  evaluation: ForecastEvaluationReport;
+}
+
+export interface ForecastSummaryResponse {
+  trained: boolean;
+  dataset_id: number;
+  dataset_name: string;
+  model: RegisteredModelInfo | null;
+  message: string;
+}
+
+export interface ForecastHistoricalPoint {
+  date: string;
+  revenue: number;
+}
+
+export interface ForecastPredictionPoint {
+  date: string;
+  predicted_revenue: number;
+  lower_bound: number;
+  upper_bound: number;
+  step: number;
+}
+
+export interface SalesForecastResponse {
+  dataset_id: number;
+  dataset_name: string;
+  model_id: string;
+  model_name: string;
+  model_type: string;
+  model_version: string;
+  granularity: ForecastGranularity;
+  horizon: number;
+  training_period: {
+    start: string;
+    end: string;
+  };
+  historical: ForecastHistoricalPoint[];
+  forecast: ForecastPredictionPoint[];
+  evaluation_metrics: RegressionEvaluationMetrics;
+  baseline_comparison?: ForecastEvaluationReport["baseline_comparison"];
+  warnings: string[];
+  limitations: string;
+  methodology: string;
+}
+
+export interface ForecastEvaluationResponse {
+  dataset_id: number;
+  dataset_name: string;
+  model_id: string;
+  model: RegisteredModelInfo;
+  evaluation: ForecastEvaluationReport;
+}
+
+export type CustomerRiskCategory =
+  | "Recently Active"
+  | "Watchlist"
+  | "Inactivity Risk"
+  | "Long Inactive";
+
+export interface CustomerRiskItem {
+  customer_id: string;
+  customer_segment: string | null;
+  region: string | null;
+  last_purchase_date: string;
+  days_since_last_purchase: number;
+  order_count: number;
+  total_revenue: number;
+  purchase_frequency_per_month: number | null;
+  avg_days_between_purchases: number | null;
+  risk_category: CustomerRiskCategory;
+  risk_score: number;
+  reason: string;
+}
+
+export interface CustomerInactivityRiskResponse {
+  dataset_id: number;
+  dataset_name: string;
+  reference_date: string | null;
+  classification_basis: string;
+  available_segments: string[];
+  thresholds: {
+    source: string;
+    watchlist_days: number;
+    inactivity_risk_days: number;
+    long_inactive_days: number;
+    observed_gap_count: number;
+    observed_gap_percentiles?: Record<string, number | null> | null;
+  };
+  summary: {
+    total_customers: number;
+    recently_active_count: number;
+    watchlist_count: number;
+    inactivity_risk_count: number;
+    long_inactive_count: number;
+  };
+  excluded_missing_customer_id: number;
+  excluded_missing_dates: number;
+  warnings: string[];
+  methodology: string;
+  customers: CustomerRiskItem[];
+}
+
+export interface AnomalyObservationItem {
+  anomaly_id: string;
+  granularity: AnomalyGranularity;
+  reference: string | null;
+  date: string | null;
+  anomaly_score: number;
+  raw_decision_score: number;
+  is_anomaly: boolean;
+  metrics: Record<string, number>;
+  explanation: string;
+  product_name: string | null;
+  category: string | null;
+  region: string | null;
+  orders: number;
+}
+
+export interface AnomalyDetectionResponse {
+  trained: boolean;
+  dataset_id: number;
+  dataset_name: string;
+  model_id: string | null;
+  model_type: string | null;
+  model_version: string | null;
+  granularity: AnomalyGranularity | null;
+  contamination: number | null;
+  total_evaluated: number;
+  total_flagged: number;
+  excluded_missing_feature_rows: number;
+  anomalies: AnomalyObservationItem[];
+  evaluation: Record<string, unknown> | null;
+  warnings: string[];
+  methodology: string;
+}
+
+export interface DemandHistoricalWeek {
+  week_start: string;
+  units: number;
+}
+
+export interface DemandForecastWeek {
+  week_start: string;
+  predicted_units: number;
+  baseline_units: number;
+}
+
+export interface DemandForecastItem {
+  product_id: string;
+  product_name: string;
+  category: string | null;
+  data_sufficiency: "sufficient";
+  selected_model_type: string;
+  active_weeks: number;
+  forecast_horizon_weeks: number;
+  predicted_total_units: number;
+  baseline_total_units: number;
+  historical_recent_weeks: DemandHistoricalWeek[];
+  forecast_weeks: DemandForecastWeek[];
+  evaluation_metrics: RegressionEvaluationMetrics;
+  baseline_metrics: RegressionEvaluationMetrics;
+  limitations: string;
+}
+
+export interface DemandSkippedSkuItem {
+  product_id: string;
+  product_name: string;
+  category: string | null;
+  data_sufficiency: string;
+  active_weeks: number;
+  total_timeline_weeks: number;
+  reason: string;
+}
+
+export interface DemandTrainResponse {
+  success: boolean;
+  dataset_id: number;
+  dataset_name: string;
+  model: RegisteredModelInfo;
+  evaluation: Record<string, unknown>;
+  skipped_skus: DemandSkippedSkuItem[];
+}
+
+export interface DemandForecastResponse {
+  trained: boolean;
+  dataset_id: number;
+  dataset_name: string;
+  model_id: string | null;
+  model_type: string | null;
+  model_version: string | null;
+  horizon_weeks: number;
+  items: DemandForecastItem[];
+  skipped_skus: DemandSkippedSkuItem[];
+  evaluation: Record<string, unknown> | null;
+  warnings: string[];
+  methodology: string;
+}
+
+export interface ModelListResponse {
+  count: number;
+  items: RegisteredModelInfo[];
+}
+
+export interface ModelDetailResponse {
+  model: RegisteredModelInfo;
+}
+
+

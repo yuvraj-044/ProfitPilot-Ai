@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Briefcase, Clock, Package } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, Briefcase, Clock, Package } from "lucide-react";
 
 import { AnalyticsFilterBar } from "@/components/bi/AnalyticsFilterBar";
 import {
@@ -17,6 +18,7 @@ import {
 import { ErrorState, LoadingSkeleton } from "@/components/feedback/Feedback";
 import { Tabs } from "@/components/navigation/Navigation";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card, MetricCard } from "@/components/ui/Card";
 import {
   OverlineLabel,
@@ -194,16 +196,23 @@ export function InventoryOperationsView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <OverlineLabel>Analytics &amp; Operations</OverlineLabel>
-          <Badge variant="success">Python Engine Connected</Badge>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <OverlineLabel>Analytics &amp; Operations</OverlineLabel>
+            <Badge variant="success">Python Engine Connected</Badge>
+          </div>
+          <PageHeading className="mt-1">Inventory &amp; Operations</PageHeading>
+          <SupportingText className="mt-1">
+            Latest transaction stock snapshots, reorder threshold watchlists, and
+            illustrative per-employee fulfillment workload summaries.
+          </SupportingText>
         </div>
-        <PageHeading className="mt-1">Inventory &amp; Operations</PageHeading>
-        <SupportingText className="mt-1">
-          Latest transaction stock snapshots, reorder threshold watchlists, and
-          illustrative per-employee fulfillment workload summaries.
-        </SupportingText>
+        <Link href="/predictions?tab=demand">
+          <Button variant="secondary" size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
+            Weekly Demand Forecast
+          </Button>
+        </Link>
       </div>
 
       <AnalyticsFilterBar

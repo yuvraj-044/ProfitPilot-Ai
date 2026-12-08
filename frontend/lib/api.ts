@@ -1,5 +1,8 @@
 import type {
   AnalyticsFilterState,
+  AnomalyDetectionResponse,
+  AnomalyGranularity,
+  CustomerInactivityRiskResponse,
   CustomersSegmentsResponse,
   CustomersSummaryResponse,
   CustomersTopResponse,
@@ -11,22 +14,32 @@ import type {
   DatasetUploadResponse,
   DatasetValidationReport,
   DatasetValidationSummary,
+  DemandForecastResponse,
+  DemandTrainResponse,
   FilterOptionsResponse,
   FinanceDiscountsResponse,
   FinanceExpensesResponse,
   FinanceSummaryResponse,
   FinanceTrendsResponse,
+  ForecastEvaluationResponse,
+  ForecastGranularity,
+  ForecastSummaryResponse,
+  ForecastTrainResponse,
   GroqConfigStatus,
   HealthResponse,
   InsightsResponse,
   InventoryReorderAlertsResponse,
   InventorySummaryResponse,
+  MLStatusResponse,
+  ModelDetailResponse,
+  ModelListResponse,
   OperationsSummaryResponse,
   OverviewAnalyticsResponse,
   PaginatedDatasetResponse,
   ProductSortBy,
   SalesCategoriesResponse,
   SalesChannelsResponse,
+  SalesForecastResponse,
   SalesPaymentsResponse,
   SalesProductsResponse,
   SalesRegionsResponse,
@@ -440,6 +453,114 @@ export const apiClient = {
     return requestJson<InsightsResponse>(
       withQuery("/api/analytics/insights", filters)
     );
+  },
+
+  // ===========================================================================
+  // Phase 6: Machine Learning & Predictive Intelligence API
+  // ===========================================================================
+
+  getMlStatus(): Promise<MLStatusResponse> {
+    return requestJson<MLStatusResponse>("/api/ml/status");
+  },
+
+  getForecastSummary(): Promise<ForecastSummaryResponse> {
+    return requestJson<ForecastSummaryResponse>("/api/ml/forecast/summary");
+  },
+
+  trainSalesForecast(
+    granularity: ForecastGranularity = "daily"
+  ): Promise<ForecastTrainResponse> {
+    return requestJson<ForecastTrainResponse>("/api/ml/forecast/train", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ granularity }),
+    });
+  },
+
+  getSalesForecast(
+    horizon = 14,
+    granularity?: ForecastGranularity
+  ): Promise<SalesForecastResponse> {
+    return requestJson<SalesForecastResponse>(
+      withQuery("/api/ml/forecast", { horizon, granularity })
+    );
+  },
+
+  getForecastEvaluation(): Promise<ForecastEvaluationResponse> {
+    return requestJson<ForecastEvaluationResponse>("/api/ml/forecast/evaluation");
+  },
+
+  getCustomerInactivityRisk(params?: {
+    reference_date?: string;
+    watchlist_days?: number;
+    inactivity_risk_days?: number;
+    long_inactive_days?: number;
+    segment?: string;
+    risk_category?: string;
+    search?: string;
+    limit?: number;
+  }): Promise<CustomerInactivityRiskResponse> {
+    return requestJson<CustomerInactivityRiskResponse>(
+      withQuery("/api/ml/customers/inactivity-risk", params)
+    );
+  },
+
+  getAnomalies(limit = 50): Promise<AnomalyDetectionResponse> {
+    return requestJson<AnomalyDetectionResponse>(
+      withQuery("/api/ml/anomalies", { limit })
+    );
+  },
+
+  detectAnomalies(options?: {
+    granularity?: AnomalyGranularity;
+    contamination?: number;
+    limit?: number;
+  }): Promise<AnomalyDetectionResponse> {
+    return requestJson<AnomalyDetectionResponse>("/api/ml/anomalies/detect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        granularity: options?.granularity ?? "transaction",
+        contamination: options?.contamination ?? 0.03,
+        limit: options?.limit ?? 50,
+      }),
+    });
+  },
+
+  trainDemandForecast(): Promise<DemandTrainResponse> {
+    return requestJson<DemandTrainResponse>("/api/ml/demand/train", {
+      method: "POST",
+    });
+  },
+
+  getDemandForecast(
+    horizonWeeks = 4,
+    productId?: string
+  ): Promise<DemandForecastResponse> {
+    return requestJson<DemandForecastResponse>(
+      withQuery("/api/ml/demand/forecast", {
+        horizon_weeks: horizonWeeks,
+        product_id: productId,
+      })
+    );
+  },
+
+  listMlModels(options?: {
+    activeDatasetOnly?: boolean;
+    modelName?: string;
+    limit?: number;
+  }): Promise<ModelListResponse> {
+    return requestJson<ModelListResponse>(
+      withQuery("/api/ml/models", {
+        active_dataset_only: options?.activeDatasetOnly,
+        model_name: options?.modelName,
+        limit: options?.limit,
+      })
+    );
+  },
+
+  getMlModelDetail(modelId: string): Promise<ModelDetailResponse> {
+    return requestJson<ModelDetailResponse>(`/api/ml/models/${modelId}`);
   },
 };
 

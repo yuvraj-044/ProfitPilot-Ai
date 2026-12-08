@@ -666,3 +666,10 @@ AGENT_TOOL_PERMISSIONS = {
 def validate_tool_call(agent: str, tool: str) -> bool:
     return tool in AGENT_TOOL_PERMISSIONS.get(agent, [])
 ```
+
+
+---
+
+## Phase 6 Preparation: Deterministic ML Endpoints Available for Future Agents
+
+Phase 6 introduces deterministic, registry-backed ML endpoints (`/api/ml/*`) without invoking Groq or autonomous agents yet. When Phase 7+ multi-agent orchestration is enabled, Forecasting, Customer, and Strategy agents should call these Python ML services (`MLModelService` / `/api/ml/*`) as grounded tools—reading persisted evaluation metrics, inactivity indicators, and anomaly explanations directly rather than prompting LLMs to generate predictions or accuracy figures.

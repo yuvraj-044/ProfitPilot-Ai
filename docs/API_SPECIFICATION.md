@@ -922,3 +922,25 @@ All 20 analytics endpoints read exclusively from the active SQLite-registered da
 | `GET /api/analytics/inventory/reorder-alerts` | Snapshot-based reorder watchlist alerts | `include_near_reorder` | `200`, `404`, `422` |
 | `GET /api/analytics/operations/summary` | Per-employee fulfillment & recorded hours summary | filters | `200`, `404`, `422` |
 | `GET /api/analytics/insights` | Rule-based deterministic business insights | filters | `200`, `404`, `422` |
+
+
+---
+
+## Phase 6 Implemented Machine Learning Endpoints (`/api/ml`)
+
+All ML endpoints bind strictly to the active SQLite-registered dataset via `ActiveDatasetService`, validate horizons/thresholds/contamination bounds, never expose internal `.joblib` filesystem paths, and return `404` when no active dataset or trained model exists, `409` on concurrent duplicate training jobs, and `422` on insufficient data or invalid parameters.
+
+| Method & Path | Purpose | Query / Body | Status Codes |
+|---|---|---|---|
+| `GET /api/ml/status` | ML workspace readiness and active models per model family | — | `200` |
+| `GET /api/ml/forecast/summary` | Trained sales forecast readiness without triggering training | — | `200`, `404` |
+| `POST /api/ml/forecast/train` | Train & chronologically evaluate sales forecast model | `{granularity}` | `200`, `404`, `409`, `422` |
+| `GET /api/ml/forecast` | Generate future revenue forecast points & uncertainty bounds | `horizon`, `granularity` | `200`, `404`, `422` |
+| `GET /api/ml/forecast/evaluation` | Return sales forecast split methodology & holdout metrics | — | `200`, `404` |
+| `GET /api/ml/customers/inactivity-risk` | Rule-based customer inactivity risk tiers & explanations | `reference_date`, `watchlist_days`, `inactivity_risk_days`, `long_inactive_days`, `segment`, `risk_category`, `search`, `limit` | `200`, `404`, `422` |
+| `GET /api/ml/anomalies` | Retrieve persisted Isolation Forest anomaly results | `limit` | `200`, `404` |
+| `POST /api/ml/anomalies/detect` | Fit Isolation Forest and detect unusual observations | `{granularity, contamination, limit}` | `200`, `404`, `409`, `422` |
+| `GET /api/ml/demand/forecast` | Retrieve weekly SKU unit demand predictions & skipped SKUs | `horizon_weeks`, `product_id` | `200`, `404`, `422` |
+| `POST /api/ml/demand/train` | Train & evaluate per-SKU weekly demand predictors | — | `200`, `404`, `409`, `422` |
+| `GET /api/ml/models` | List registered ML models safely | `active_dataset_only`, `model_name`, `limit` | `200`, `404` |
+| `GET /api/ml/models/{model_id}` | Inspect single registered model metadata & metrics | `model_id` (32-char hex UID) | `200`, `404` |

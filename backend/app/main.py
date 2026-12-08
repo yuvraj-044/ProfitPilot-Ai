@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from app.api.analytics import router as analytics_router
 from app.api.datasets import router as datasets_router
 from app.api.health import router as health_router
+from app.api.ml import router as ml_router
 from app.core.config import get_settings
 from app.core.database import init_db
 from app.core.groq_client import GroqClientError
@@ -128,6 +129,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(datasets_router)
     app.include_router(analytics_router)
+    app.include_router(ml_router)
 
     return app
 
