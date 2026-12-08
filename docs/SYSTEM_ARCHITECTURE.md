@@ -593,3 +593,12 @@ NEXT_PUBLIC_APP_NAME=ProfitPilot AI
   - `demand_prediction.py`: Per-SKU weekly demand forecasting evaluating `RandomForestRegressor` vs 4-week moving average baseline on chronological holdout, skipping sparse SKUs (`< 12` active weeks or `< 20` timeline weeks) cleanly.
   - `evaluation.py`: Reusable regression (`MAE`, `MSE`, `RMSE`, variance-guarded `R²`, zero-guarded `MAPE`), classification (ready for future labelled data), and descriptive anomaly validation.
   - `model_registry.py` & `model_service.py`: `MLModelRecord` (`ml_models` table in SQLite) paired with atomic server-controlled `.joblib` artifacts inside `settings.resolved_model_dir` (never exposes filesystem paths) and per-`(dataset_id, model_name)` concurrency locks.
+
+
+---
+
+## Phase 7 Implemented Multi-Agent & Conversation Persistence Layer
+
+- **SQLAlchemy Models (`backend/app/models/conversation.py`)**: `Conversation` (`conversation_uid`, `title`, `dataset_id`, `dataset_name_snapshot`, timestamps) and `ConversationMessage` (`message_uid`, `role`, `content`, `intent`, `agents_used_json`, `structured_payload_json`, `created_at`) — never stores system prompts or API keys.
+- **Orchestration & Safety (`backend/app/agents/`)**: Modular orchestrator, deterministic domain router, allowlisted read-only Phase 5/6 tool wrappers (`tools/analytics_tools.py`, `tools/ml_tools.py`, `tools/tool_registry.py`), prompt-injection guardrails (`safety.py`), strict Pydantic response parser (`response_parser.py`), and `ConversationManager`.
+- **Frontend Assistant (`frontend/features/assistant/AssistantView.tsx`)**: Connected to `/api/ai/*` with persistent conversation list, 8 starter prompts, live Groq readiness status, grounded evidence & sources panels, human-approval recommendation cards, and limitations disclosure.

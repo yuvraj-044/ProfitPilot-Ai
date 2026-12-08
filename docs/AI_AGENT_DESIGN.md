@@ -673,3 +673,12 @@ def validate_tool_call(agent: str, tool: str) -> bool:
 ## Phase 6 Preparation: Deterministic ML Endpoints Available for Future Agents
 
 Phase 6 introduces deterministic, registry-backed ML endpoints (`/api/ml/*`) without invoking Groq or autonomous agents yet. When Phase 7+ multi-agent orchestration is enabled, Forecasting, Customer, and Strategy agents should call these Python ML services (`MLModelService` / `/api/ml/*`) as grounded tools—reading persisted evaluation metrics, inactivity indicators, and anomaly explanations directly rather than prompting LLMs to generate predictions or accuracy figures.
+
+
+---
+
+## Phase 7 Implemented Groq Multi-Agent Architecture
+
+- **6 Specialist Agents (`backend/app/agents/`)**: `Business Analyst Agent`, `Finance Agent`, `Sales Agent`, `Customer Intelligence Agent`, `Inventory & Operations Agent`, and `Growth Strategy Agent` — each constrained by an explicit read-only tool allowlist (`agent_registry.py`, `base_agent.py`).
+- **Central AI Orchestrator (`orchestrator.py`) & Router (`agent_router.py`)**: Routes each user question by domain intent to only the required specialist agents (max 3 agents, max 5 read-only tools per turn), executes Phase 5 analytics and Phase 6 ML tools deterministically, wraps tool results in `<UNTRUSTED_BUSINESS_DATA>` fences (`safety.py`), synthesizes explanations exclusively via backend `GroqClient` (`GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL`), validates JSON via `response_parser.py`, and persists isolated history via `ConversationManager` (`conversations` and `conversation_messages` tables).
+- **Security Controls**: Rejects empty/oversized (`> 2000` chars) messages and prompt-injection/exfiltration/code-execution probes (`PromptSecurityError`), validates all tool names/arguments against `TOOL_ALLOWLIST`, strips control characters and boundary tags from untrusted CSV strings, and requires explicit human approval for all recommended business actions.

@@ -944,3 +944,18 @@ All ML endpoints bind strictly to the active SQLite-registered dataset via `Acti
 | `POST /api/ml/demand/train` | Train & evaluate per-SKU weekly demand predictors | — | `200`, `404`, `409`, `422` |
 | `GET /api/ml/models` | List registered ML models safely | `active_dataset_only`, `model_name`, `limit` | `200`, `404` |
 | `GET /api/ml/models/{model_id}` | Inspect single registered model metadata & metrics | `model_id` (32-char hex UID) | `200`, `404` |
+
+
+---
+
+## Phase 7 Implemented AI Assistant Endpoints (`/api/ai`)
+
+All AI endpoints execute exclusively on the FastAPI backend using `GroqClient` and active-dataset Python tools.
+
+| Method & Path | Purpose | Request / Query | Status Codes |
+|---|---|---|---|
+| `GET /api/ai/status` | Sanitized Groq config status, active dataset availability, and 6 specialist agents | — | `200` |
+| `POST /api/ai/chat` | Route question to specialist agents, fetch Python evidence, synthesize via Groq, persist turn | `{message, conversation_id?, filters?}` | `200`, `401`, `403`, `404`, `422`, `429`, `502`, `503` |
+| `GET /api/ai/conversations` | List persistent conversations ordered newest-first | `limit` (1..100) | `200` |
+| `GET /api/ai/conversations/{conversation_id}` | Fetch conversation metadata and ordered message thread | `conversation_id` (32-hex UID) | `200`, `404` |
+| `DELETE /api/ai/conversations/{conversation_id}` | Delete conversation and cascade messages | `conversation_id` (32-hex UID) | `200`, `404` |

@@ -1,7 +1,13 @@
 import type {
+  AIChatRequest,
+  AIChatResponse,
+  AIStatusResponse,
   AnalyticsFilterState,
   AnomalyDetectionResponse,
   AnomalyGranularity,
+  ConversationDeleteResponse,
+  ConversationDetailResponse,
+  ConversationListResponse,
   CustomerInactivityRiskResponse,
   CustomersSegmentsResponse,
   CustomersSummaryResponse,
@@ -561,6 +567,43 @@ export const apiClient = {
 
   getMlModelDetail(modelId: string): Promise<ModelDetailResponse> {
     return requestJson<ModelDetailResponse>(`/api/ml/models/${modelId}`);
+  },
+
+  // ===========================================================================
+  // Phase 7: Groq-Powered Multi-Agent AI Assistant API
+  // ===========================================================================
+
+  getAiStatus(): Promise<AIStatusResponse> {
+    return requestJson<AIStatusResponse>("/api/ai/status");
+  },
+
+  sendAiChat(payload: AIChatRequest): Promise<AIChatResponse> {
+    return requestJson<AIChatResponse>("/api/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listConversations(limit = 50): Promise<ConversationListResponse> {
+    return requestJson<ConversationListResponse>(
+      withQuery("/api/ai/conversations", { limit })
+    );
+  },
+
+  getConversation(conversationId: string): Promise<ConversationDetailResponse> {
+    return requestJson<ConversationDetailResponse>(
+      `/api/ai/conversations/${conversationId}`
+    );
+  },
+
+  deleteConversation(
+    conversationId: string
+  ): Promise<ConversationDeleteResponse> {
+    return requestJson<ConversationDeleteResponse>(
+      `/api/ai/conversations/${conversationId}`,
+      { method: "DELETE" }
+    );
   },
 };
 

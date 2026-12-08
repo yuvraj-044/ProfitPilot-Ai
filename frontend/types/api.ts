@@ -988,4 +988,108 @@ export interface ModelDetailResponse {
   model: RegisteredModelInfo;
 }
 
+// =============================================================================
+// Phase 7: Groq-Powered Multi-Agent AI Assistant Contracts
+// =============================================================================
+
+export interface AgentDescriptor {
+  name: string;
+  display_name: string;
+  description: string;
+  allowed_tools: string[];
+}
+
+export interface AIStatusResponse {
+  ready: boolean;
+  groq: GroqConfigStatus;
+  active_dataset_available: boolean;
+  dataset_id: number | null;
+  dataset_name: string | null;
+  dataset_detail: string;
+  agents: AgentDescriptor[];
+}
+
+export interface EvidenceItemResponse {
+  metric: string;
+  value: string | number | boolean | null;
+  unit: string | null;
+  dataset_id: number | null;
+  date_range: string | null;
+  applied_filters: Record<string, unknown>;
+  source: string;
+}
+
+export interface RecommendationResponse {
+  title: string;
+  explanation: string;
+  supporting_evidence: string;
+  expected_direction_of_impact: string;
+  risks: string;
+  suggested_next_step: string;
+}
+
+export interface AIChatRequest {
+  message: string;
+  conversation_id?: string | null;
+  filters?: Partial<AnalyticsFilterState> | null;
+}
+
+export interface AIChatResponse {
+  conversation_id: string;
+  message_id: string;
+  answer: string;
+  intent: string;
+  agents_used: string[];
+  key_findings: string[];
+  evidence: EvidenceItemResponse[];
+  recommendations: RecommendationResponse[];
+  limitations: string[];
+  sources: string[];
+  requires_human_approval: boolean;
+  model_used: string | null;
+  created_at: string;
+}
+
+export interface ConversationSummaryResponse {
+  conversation_id: string;
+  title: string;
+  dataset_id: number | null;
+  dataset_name: string | null;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationListResponse {
+  count: number;
+  items: ConversationSummaryResponse[];
+}
+
+export interface ConversationMessageItem {
+  message_id: string;
+  role: "user" | "assistant";
+  content: string;
+  intent: string | null;
+  agents_used: string[];
+  key_findings: string[];
+  evidence: EvidenceItemResponse[];
+  recommendations: RecommendationResponse[];
+  limitations: string[];
+  sources: string[];
+  requires_human_approval: boolean;
+  created_at: string;
+}
+
+export interface ConversationDetailResponse {
+  conversation: ConversationSummaryResponse;
+  messages: ConversationMessageItem[];
+}
+
+export interface ConversationDeleteResponse {
+  success: boolean;
+  deleted_conversation_id: string;
+  message: string;
+}
+
+
 

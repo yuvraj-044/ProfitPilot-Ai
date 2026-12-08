@@ -64,11 +64,13 @@ def client(
     db_session: Session, test_settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[TestClient, None, None]:
     """Return a FastAPI TestClient wired to an isolated test DB and temp upload directory."""
+    from app.api import ai as ai_api
     from app.api import datasets as datasets_api
     from app.api import health as health_api
     from app.api import ml as ml_api
     from app.core import config as config_mod
     from app.core import database as database_mod
+    from app.core import groq_client as groq_client_mod
     from app.core.groq_client import GroqClient
     from app.ml.model_service import MLModelService
     from app.services.dataset_service import DatasetService
@@ -77,6 +79,8 @@ def client(
     monkeypatch.setattr(health_api, "get_settings", lambda: test_settings)
     monkeypatch.setattr(datasets_api, "get_settings", lambda: test_settings)
     monkeypatch.setattr(ml_api, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(ai_api, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(groq_client_mod, "get_settings", lambda: test_settings)
     monkeypatch.setattr(
         database_mod,
         "check_db_connection",
@@ -102,6 +106,9 @@ def client(
     )
     app.dependency_overrides[ml_api.get_ml_service] = (
         lambda: MLModelService(settings=test_settings)
+    )
+    app.dependency_overrides[ai_api.get_groq_client] = lambda: GroqClient(
+        settings=test_settings
     )
 
     with TestClient(app) as test_client:

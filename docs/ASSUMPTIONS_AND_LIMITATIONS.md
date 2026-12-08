@@ -233,3 +233,13 @@ This document captures explicit assumptions, known limitations, and open decisio
 - **Unsupervised Anomaly Interpretation**: Isolation Forest has no ground-truth fraud/error labels; supervised accuracy/precision/recall are not reported, and flagged items are presented as statistical outliers requiring human review rather than causal root-cause assertions.
 - **Demand Prediction Exclusions**: SKU demand models predict weekly order quantities only and ignore `stock_on_hand_at_order`. SKUs with fewer than `12` active weeks or `20` timeline weeks are marked `insufficient` rather than receiving fabricated estimates.
 - **Trusted Artifact Persistence**: Models serialize exclusively via `joblib` under server-controlled UUID filenames in `MODEL_DIR`; user-uploaded model artifacts are never supported or deserialized.
+
+
+---
+
+## Phase 7 AI Assistant Assumptions & Limitations
+
+- **Single LLM Provider (Groq Only)**: All reasoning routes exclusively through Groq Chat Completions configured via backend `GROQ_API_KEY` and `GROQ_MODEL`. If unset or rate-limited, chat returns a clear error rather than fabricating answers.
+- **Deterministic Backend Routing**: Rather than relying on model-specific native function calling across heterogeneous Groq models, the backend `agent_router.py` deterministically selects domain agents and read-only Python tools so tool execution works identically across all `GROQ_MODEL` options.
+- **Human-in-the-Loop Execution Boundary**: Phase 7 agents operate strictly read-only and never modify inventory, prices, datasets, or customer communications automatically; recommendations always require explicit human review and approval.
+- **Single-Workspace Conversations**: Conversations are isolated by `conversation_uid` without multi-user authentication (consistent with MVP single-workspace scope).

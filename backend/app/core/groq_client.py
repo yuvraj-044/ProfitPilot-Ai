@@ -171,11 +171,13 @@ class GroqClient:
         max_tokens: int = 1024,
         tools: list[dict[str, Any]] | None = None,
         supports_tools: bool = False,
+        response_format: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Execute an async Groq chat completion with safe error translation.
 
         Tool calling is only forwarded when both `tools` is provided and
         `supports_tools=True`, avoiding assumptions about model capability.
+        If `response_format` is rejected by a model, retries once without it.
         """
         client = self._get_or_create_client()
 
@@ -187,9 +189,31 @@ class GroqClient:
         }
         if tools and supports_tools:
             request_kwargs["tools"] = tools
+        if response_format is not None:
+            request_kwargs["response_format"] = response_format
 
         try:
             response = await client.chat.completions.create(**request_kwargs)
+        except BadRequestError as exc:
+            detail = str(exc).lower()
+            if response_format is not None and ("response_format" in detail or "json" in detail):
+                fallback_kwargs = dict(request_kwargs)
+                fallback_kwargs.pop("response_format", None)
+                try:
+                    response = await client.chat.completions.create(**fallback_kwargs)
+                except BadRequestError as inner_exc:
+                    raise GroqClientError(
+                        "Groq rejected the chat completion request.", status_code=400
+                    ) from inner_exc
+            elif "model" in detail or "decommissioned" in detail:
+                raise GroqModelUnavailableError(
+                    f"Configured Groq model '{self._model}' is unavailable or unsupported."
+                ) from exc
+            else:
+                logger.warning("Groq bad request error: %s", exc.__class__.__name__)
+                raise GroqClientError(
+                    "Groq rejected the chat completion request.", status_code=400
+                ) from exc
         except (AuthenticationError, PermissionDeniedError) as exc:
             logger.warning("Groq authentication error: %s", exc.__class__.__name__)
             raise GroqAuthenticationError(
@@ -204,16 +228,6 @@ class GroqClient:
             logger.warning("Groq model not found: %s", self._model)
             raise GroqModelUnavailableError(
                 f"Configured Groq model '{self._model}' was not found or is unavailable."
-            ) from exc
-        except BadRequestError as exc:
-            logger.warning("Groq bad request error: %s", exc.__class__.__name__)
-            detail = str(exc).lower()
-            if "model" in detail or "decommissioned" in detail:
-                raise GroqModelUnavailableError(
-                    f"Configured Groq model '{self._model}' is unavailable or unsupported."
-                ) from exc
-            raise GroqClientError(
-                "Groq rejected the chat completion request.", status_code=400
             ) from exc
         except (APITimeoutError, APIConnectionError) as exc:
             logger.warning("Groq network error: %s", exc.__class__.__name__)

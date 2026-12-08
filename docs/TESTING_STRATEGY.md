@@ -721,3 +721,16 @@ cd frontend && npm run lint && npm run typecheck && npm run build
   - Model registry: SQLite `MLModelRecord` persistence, atomic `joblib` write/load, path-exposure prevention, missing artifact error (`ModelArtifactError`), path-traversal rejection (`ModelNotFoundError`).
 - `backend/tests/test_ml_api.py`:
   - Full integration test of all 12 `/api/ml/*` endpoints with active sample dataset (`1,500` rows), missing-dataset `404` behavior, invalid parameter `422` behavior, and small uploaded CSV failure logging (`status="failed"` persisted in registry).
+
+
+---
+
+## Phase 7 Groq Multi-Agent Verification Suite (`backend/tests/`)
+
+- `backend/tests/test_ai_agents.py` (all tests mock `AsyncGroq` cleanly with zero live/paid LLM requests):
+  - Domain routing unit tests across finance, sales, customer inactivity, inventory reorder, profit diagnosis, and executive growth strategy.
+  - Tool allowlist enforcement (`UnauthorizedToolError`) and unexpected argument rejection (`InvalidToolArgumentsError`).
+  - Prompt-injection, SQL/code-execution probe, and length limit (`> 2000` chars) rejection (`422` without invoking Groq) plus `<UNTRUSTED_BUSINESS_DATA>` tag sanitization.
+  - `GET /api/ai/status`, `503` on missing `GROQ_API_KEY`, `404` when no active dataset is loaded, and graceful untrained-ML tool responses (`trained=False`).
+  - Grounded Python `evidence` reconciliation (`1444076.60` Net Profit), `requires_human_approval` flag, secret non-exposure, multi-turn conversation persistence, isolated conversation threads (`conv_a` vs `conv_b`), delete + `404` handling.
+  - Groq error translation (`RateLimitError -> 429`, `APITimeoutError -> 503`, malformed non-JSON LLM output -> `502`).
