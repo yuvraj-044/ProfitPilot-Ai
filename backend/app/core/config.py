@@ -1,0 +1,71 @@
+"""Application configuration loaded from environment variables."""
+
+from functools import lru_cache
+from pathlib import Path
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Resolve repository root: backend/app/core/config.py -> ProfitPilotAi/
+REPO_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    """Environment-driven application settings."""
+
+    model_config = SettingsConfigDict(
+        env_file=(
+            str(BACKEND_DIR / ".env"),
+            str(REPO_ROOT / ".env"),
+        ),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = Field(default="ProfitPilot AI", alias="APP_NAME")
+    app_env: str = Field(default="development", alias="APP_ENV")
+    api_version: str = Field(default="0.1.0", alias="API_VERSION")
+
+    database_url: str = Field(
+        default="sqlite:///./profitpilot.db",
+        alias="DATABASE_URL",
+    )
+
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    groq_model: str = Field(default="", alias="GROQ_MODEL")
+    groq_base_url: str = Field(
+        default="https://api.groq.com/openai/v1",
+        alias="GROQ_BASE_URL",
+    )
+    groq_timeout_seconds: float = Field(default=30.0, alias="GROQ_TIMEOUT_SECONDS")
+    groq_max_retries: int = Field(default=2, alias="GROQ_MAX_RETRIES")
+
+    frontend_url: str = Field(default="http://localhost:3000", alias="FRONTEND_URL")
+    backend_host: str = Field(default="127.0.0.1", alias="BACKEND_HOST")
+    backend_port: int = Field(default=8000, alias="BACKEND_PORT")
+
+    sample_dataset_path: Path = Field(
+        default=REPO_ROOT / "sample_data" / "profitpilot_retail_business.csv",
+        alias="SAMPLE_DATASET_PATH",
+    )
+
+    @property
+    def cors_origins(self) -> list[str]:
+        """Return deduplicated allowed CORS origins for local and configured frontends."""
+        candidates = [
+            self.frontend_url.rstrip("/"),
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+        seen: list[str] = []
+        for origin in candidates:
+            if origin and origin not in seen:
+                seen.append(origin)
+        return seen
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached settings instance."""
+    return Settings()

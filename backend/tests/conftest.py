@@ -1,0 +1,98 @@
+"""Shared pytest fixtures for isolated DB and FastAPI test client."""
+
+from collections.abc import Generator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import REPO_ROOT, Settings
+from app.core.database import Base, get_db
+from app.main import create_app
+
+
+@pytest.fixture()
+def test_settings(tmp_path: Path) -> Settings:
+    """Return isolated test settings pointing to temporary SQLite DB and real sample CSV."""
+    db_file = tmp_path / "test_profitpilot.db"
+    return Settings(
+        APP_NAME="ProfitPilot AI",
+        APP_ENV="test",
+        DATABASE_URL=f"sqlite:///{db_file}",
+        GROQ_API_KEY="",
+        GROQ_MODEL="",
+        GROQ_BASE_URL="https://api.groq.com/openai/v1",
+        SAMPLE_DATASET_PATH=REPO_ROOT / "sample_data" / "profitpilot_retail_business.csv",
+    )
+
+
+@pytest.fixture()
+def db_session(tmp_path: Path) -> Generator[Session, None, None]:
+    """Create a fresh SQLite database session per test."""
+    db_file = tmp_path / "unit_test.db"
+    engine = create_engine(
+        f"sqlite:///{db_file}",
+        connect_args={"check_same_thread": False},
+    )
+
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA foreign_keys=ON;")
+        cursor.close()
+
+    import app.models.dataset  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    session = TestingSessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+        engine.dispose()
+
+
+@pytest.fixture()
+def client(
+    db_session: Session, test_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    """Return a FastAPI TestClient wired to an isolated test DB and test settings."""
+    from app.api import datasets as datasets_api
+    from app.api import health as health_api
+    from app.core import config as config_mod
+    from app.core import database as database_mod
+    from app.core.groq_client import GroqClient
+
+    monkeypatch.setattr(config_mod, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(health_api, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(datasets_api, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(
+        database_mod,
+        "check_db_connection",
+        lambda target_engine=None: (True, "connected"),
+    )
+    monkeypatch.setattr(
+        health_api,
+        "check_db_connection",
+        lambda target_engine=None: (True, "connected"),
+    )
+
+    app = create_app()
+
+    def _override_get_db() -> Generator[Session, None, None]:
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[health_api.get_groq_client] = lambda: GroqClient(
+        settings=test_settings
+    )
+    app.dependency_overrides[datasets_api.get_dataset_service] = (
+        lambda: datasets_api.DatasetService(settings=test_settings)
+    )
+
+    with TestClient(app) as test_client:
+        yield test_client

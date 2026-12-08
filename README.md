@@ -41,24 +41,32 @@ ProfitPilot AI transforms raw operational data into actionable business intellig
 - **Orchestration**: Central AI orchestrator with 6 specialized business agents
 - **Calculation**: Python handles all financial/business calculations; LLM handles reasoning and coordination only
 
-## Quick Start (MVP)
+## Quick Start (macOS — Phase 1 Foundation)
 
-> **Note**: This is documentation-only phase. No application code exists yet.
+### 1. Backend (FastAPI + SQLite + Groq SDK)
 
 ```bash
-# Backend (when implemented)
 cd backend
-python -m venv venv
+python3.11 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env  # Add GROQ_API_KEY and GROQ_MODEL
-uvicorn main:app --reload
+cp ../.env.example .env
+# Optional for Phase 2+ AI endpoints: set GROQ_API_KEY and GROQ_MODEL in .env
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-# Frontend (when implemented)
+### 2. Frontend (Next.js App Router)
+
+```bash
 cd frontend
 npm install
+cp .env.example .env.local
 npm run dev
 ```
+
+Open [http://localhost:3000](http://localhost:3000) for the application shell and [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for FastAPI OpenAPI docs.
+
+See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for detailed instructions and test commands.
 
 ## Documentation
 
@@ -99,7 +107,7 @@ npm run dev
 
 ## Project Status
 
-📋 **Documentation Phase** — All implementation deferred until documentation review and approval.
+**Phase 1 Foundation Complete** — Backend API, SQLite dataset metadata, Groq client wrapper, sample dataset validation, and Next.js application shell are implemented. Phase 2+ analytics and AI agents are pending approval.
 
 ## License
 
