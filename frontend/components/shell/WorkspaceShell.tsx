@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
@@ -23,37 +25,33 @@ import {
   SidebarNavItem,
 } from "@/components/navigation/Navigation";
 import {
-  MOBILE_PRIMARY_IDS,
+  MOBILE_PRIMARY_HREFS,
   NAV_GROUPS,
   NAV_ITEMS,
-  type ModuleId,
 } from "@/components/shell/navConfig";
 import { Badge } from "@/components/ui/Badge";
-import { IconButton } from "@/components/ui/Button";
 import { BrandMark } from "@/components/ui/BrandMark";
-import type { SystemStatusState } from "@/hooks/useSystemStatus";
+import { IconButton } from "@/components/ui/Button";
+import { useSystemStatus } from "@/hooks/useSystemStatus";
 import { motionTokens } from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
 interface WorkspaceShellProps {
-  activeModule: ModuleId;
-  onSelectModule: (id: ModuleId) => void;
-  status: SystemStatusState;
   children: ReactNode;
 }
 
-export function WorkspaceShell({
-  activeModule,
-  onSelectModule,
-  status,
-  children,
-}: WorkspaceShellProps) {
+export function WorkspaceShell({ children }: WorkspaceShellProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const status = useSystemStatus();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
 
   const currentItem =
-    NAV_ITEMS.find((item) => item.id === activeModule) ?? NAV_ITEMS[0];
+    NAV_ITEMS.find((item) =>
+      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+    ) ?? NAV_ITEMS[0];
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
@@ -68,10 +66,8 @@ export function WorkspaceShell({
     };
   }, [mobileDrawerOpen]);
 
-  const handleSelect = (id: ModuleId) => {
-    onSelectModule(id);
-    setMobileDrawerOpen(false);
-  };
+  const isRouteActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   const renderNavGroups = (collapsed: boolean) => (
     <div className="space-y-5">
@@ -90,18 +86,13 @@ export function WorkspaceShell({
                 return (
                   <SidebarNavItem
                     key={item.id}
+                    href={item.href}
                     label={item.label}
                     icon={<Icon className="h-4 w-4" />}
-                    active={activeModule === item.id}
+                    active={isRouteActive(item.href)}
                     collapsed={collapsed}
-                    badgeText={
-                      item.id === "data-centre"
-                        ? "Live"
-                        : item.id === "dashboard"
-                          ? "P2"
-                          : undefined
-                    }
-                    onClick={() => handleSelect(item.id)}
+                    badgeText={item.phaseBadge}
+                    onClick={() => setMobileDrawerOpen(false)}
                   />
                 );
               })}
@@ -130,10 +121,14 @@ export function WorkspaceShell({
         ? "Sample Retail CSV Verified"
         : "Sample CSV Pending",
       description: status.sampleSummary?.available
-        ? `${status.sampleSummary.row_count.toLocaleString()} rows • ${status.sampleSummary.registered_in_db ? "Registered in SQLite" : "Not yet registered"}`
-        : "Inspect status in Data Centre",
+        ? `${status.sampleSummary.row_count.toLocaleString()} rows • ${
+            status.sampleSummary.registered_in_db
+              ? "Registered in SQLite"
+              : "Not yet registered"
+          }`
+        : "Inspect status in Data Management",
       icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-      onSelect: () => handleSelect("data-centre"),
+      onSelect: () => router.push("/data"),
     },
     {
       id: "groq",
@@ -142,37 +137,36 @@ export function WorkspaceShell({
         status.health?.groq.message ||
         "Backend-only provider configuration check",
       icon: <ShieldCheck className="h-3.5 w-3.5" />,
-      onSelect: () => handleSelect("settings"),
+      onSelect: () => router.push("/settings"),
     },
   ];
 
   const workspaceItems = [
     {
-      id: "workspace-info",
-      label: "Local Retail Workspace",
+      id: "workspace-overview",
+      label: "Executive Overview",
       description: "Single-workspace MVP • No authentication required",
       icon: <Building2 className="h-3.5 w-3.5" />,
-      onSelect: () => handleSelect("dashboard"),
+      onSelect: () => router.push("/"),
     },
     {
       id: "refresh-api",
       label: "Refresh System Status",
-      description: "Re-check FastAPI health and dataset registration",
+      description: "Re-check FastAPI health and sample dataset state",
       icon: <RefreshCw className="h-3.5 w-3.5" />,
       onSelect: () => void status.refresh(),
     },
     {
-      id: "open-data-centre",
-      label: "Open Data Centre",
-      description: "Inspect sample CSV validation and preview rows",
+      id: "open-data",
+      label: "Open Data Management",
+      description: "Inspect sample CSV validation and bounded preview",
       icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-      onSelect: () => handleSelect("data-centre"),
+      onSelect: () => router.push("/data"),
     },
   ];
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      {/* Skip to main content for keyboard users */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-toast focus:rounded-md focus:border focus:border-ink focus:bg-signal focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-text-signal"
@@ -182,7 +176,9 @@ export function WorkspaceShell({
 
       {/* Mobile Header */}
       <header className="sticky top-0 z-topbar flex h-14 items-center justify-between border-b border-border-subtle bg-canvas px-4 lg:hidden">
-        <BrandMark />
+        <Link href="/" className="inline-flex items-center">
+          <BrandMark />
+        </Link>
         <div className="flex items-center gap-2">
           <Badge variant={status.backendReachable ? "success" : "critical"} dot>
             {status.backendReachable ? "API Live" : "Offline"}
@@ -204,7 +200,12 @@ export function WorkspaceShell({
       {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileDrawerOpen && (
-          <div className="fixed inset-0 z-drawer lg:hidden" role="dialog" aria-modal="true" aria-label="Workspace navigation">
+          <div
+            className="fixed inset-0 z-drawer lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workspace navigation"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -270,7 +271,9 @@ export function WorkspaceShell({
                 sidebarCollapsed ? "justify-center" : "justify-between gap-2"
               )}
             >
-              <BrandMark compact={sidebarCollapsed} />
+              <Link href="/" aria-label="ProfitPilot AI Executive Overview">
+                <BrandMark compact={sidebarCollapsed} />
+              </Link>
               {!sidebarCollapsed && (
                 <IconButton
                   aria-label="Collapse sidebar"
@@ -313,10 +316,10 @@ export function WorkspaceShell({
                   <span className="font-heading text-xs font-semibold text-ink">
                     Single Workspace
                   </span>
-                  <Badge variant="neutral">MVP</Badge>
+                  <Badge variant="neutral">Phase 3</Badge>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-text-secondary">
-                  Direct access workspace. Python calculates metrics; Groq stays
+                  Direct workspace access. Python calculates metrics; Groq stays
                   backend-only.
                 </p>
               </div>
@@ -326,7 +329,6 @@ export function WorkspaceShell({
 
         {/* Right Main Column */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
-          {/* Desktop / Tablet Topbar */}
           <header className="sticky top-14 z-sticky border-b border-border-subtle bg-canvas lg:top-0">
             <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
               <div className="min-w-0">
@@ -334,7 +336,7 @@ export function WorkspaceShell({
                   items={[
                     {
                       label: "ProfitPilot AI",
-                      onClick: () => handleSelect("dashboard"),
+                      onClick: () => router.push("/"),
                     },
                     { label: currentItem.group },
                     { label: currentItem.label },
@@ -356,7 +358,6 @@ export function WorkspaceShell({
                   />
                 </div>
 
-                {/* Notifications Dropdown */}
                 <DropdownMenu
                   triggerLabel="System notifications"
                   items={notificationItems}
@@ -374,7 +375,6 @@ export function WorkspaceShell({
                   }
                 />
 
-                {/* Workspace Identity Area (No Auth) */}
                 <DropdownMenu
                   triggerLabel="Workspace identity menu"
                   items={workspaceItems}
@@ -394,25 +394,21 @@ export function WorkspaceShell({
             </div>
           </header>
 
-          {/* Main Content Area */}
           <main
             id="main-content"
             className="flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8"
           >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeModule}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{
-                  duration: motionTokens.durations.fast,
-                  ease: motionTokens.ease,
-                }}
-              >
-                {children}
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: motionTokens.durations.fast,
+                ease: motionTokens.ease,
+              }}
+            >
+              {children}
+            </motion.div>
           </main>
         </div>
       </div>
@@ -422,16 +418,15 @@ export function WorkspaceShell({
         aria-label="Mobile quick navigation"
         className="fixed bottom-0 left-0 right-0 z-topbar flex items-center justify-between border-t border-border-default bg-canvas px-1.5 py-1.5 lg:hidden"
       >
-        {MOBILE_PRIMARY_IDS.map((id) => {
-          const item = NAV_ITEMS.find((n) => n.id === id);
+        {MOBILE_PRIMARY_HREFS.map((href) => {
+          const item = NAV_ITEMS.find((n) => n.href === href);
           if (!item) return null;
           const Icon = item.icon;
-          const active = activeModule === id;
+          const active = isRouteActive(href);
           return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => handleSelect(id)}
+            <Link
+              key={href}
+              href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1 text-[11px] font-medium transition-colors",
@@ -442,7 +437,7 @@ export function WorkspaceShell({
             >
               <Icon className="h-4 w-4" />
               <span className="truncate">{item.shortLabel}</span>
-            </button>
+            </Link>
           );
         })}
         <button

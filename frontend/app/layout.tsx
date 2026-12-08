@@ -6,6 +6,8 @@ import {
   Manrope,
 } from "next/font/google";
 import "./globals.css";
+import { WorkspaceShell } from "@/components/shell/WorkspaceShell";
+import { SystemStatusProvider } from "@/hooks/useSystemStatus";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -49,7 +51,9 @@ export default function RootLayout({
       className={`${dmSans.variable} ${manrope.variable} ${instrumentSerif.variable} ${ibmPlexMono.variable}`}
     >
       <body className="font-sans antialiased selection:bg-signal selection:text-text-signal">
-        {children}
+        <SystemStatusProvider>
+          <WorkspaceShell>{children}</WorkspaceShell>
+        </SystemStatusProvider>
       </body>
     </html>
   );

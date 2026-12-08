@@ -37,6 +37,8 @@ interface CommonChartProps {
   series: ChartSeriesConfig[];
   loading?: boolean;
   designPreviewOnly?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
   unitLabel?: string;
   height?: number;
   className?: string;
@@ -51,6 +53,8 @@ export function EditorialLineChart({
   series,
   loading = false,
   designPreviewOnly = false,
+  emptyTitle,
+  emptyDescription,
   unitLabel,
   height = 240,
   className,
@@ -62,6 +66,8 @@ export function EditorialLineChart({
       subtitle={subtitle}
       loading={loading}
       isEmpty={data.length === 0}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
       designPreviewOnly={designPreviewOnly}
       legendItems={series.map((s) => ({ label: s.label, color: s.color }))}
       height={height}
@@ -112,6 +118,8 @@ export function EditorialAreaChart({
   series,
   loading = false,
   designPreviewOnly = false,
+  emptyTitle,
+  emptyDescription,
   unitLabel,
   height = 240,
   className,
@@ -123,6 +131,8 @@ export function EditorialAreaChart({
       subtitle={subtitle}
       loading={loading}
       isEmpty={data.length === 0}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
       designPreviewOnly={designPreviewOnly}
       legendItems={series.map((s) => ({ label: s.label, color: s.color }))}
       height={height}
@@ -169,6 +179,8 @@ export function EditorialBarChart({
   series,
   loading = false,
   designPreviewOnly = false,
+  emptyTitle,
+  emptyDescription,
   unitLabel,
   height = 240,
   className,
@@ -180,6 +192,8 @@ export function EditorialBarChart({
       subtitle={subtitle}
       loading={loading}
       isEmpty={data.length === 0}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
       designPreviewOnly={designPreviewOnly}
       legendItems={series.map((s) => ({ label: s.label, color: s.color }))}
       height={height}
@@ -224,6 +238,8 @@ export function EditorialComparisonChart({
   lineSeries,
   loading = false,
   designPreviewOnly = false,
+  emptyTitle,
+  emptyDescription,
   unitLabel,
   height = 240,
   className,
@@ -237,6 +253,8 @@ export function EditorialComparisonChart({
   lineSeries: ChartSeriesConfig;
   loading?: boolean;
   designPreviewOnly?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
   unitLabel?: string;
   height?: number;
   className?: string;
@@ -248,6 +266,8 @@ export function EditorialComparisonChart({
       subtitle={subtitle}
       loading={loading}
       isEmpty={data.length === 0}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
       designPreviewOnly={designPreviewOnly}
       legendItems={[
         { label: barSeries.label, color: barSeries.color },
@@ -298,6 +318,8 @@ interface RadialChartProps {
   data: Array<{ name: string; value: number; color?: string }>;
   loading?: boolean;
   designPreviewOnly?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
   unitLabel?: string;
   height?: number;
   innerRadius?: number;
@@ -311,6 +333,8 @@ function BaseRadialChart({
   data,
   loading = false,
   designPreviewOnly = false,
+  emptyTitle,
+  emptyDescription,
   unitLabel,
   height = 240,
   innerRadius = 0,
@@ -329,6 +353,8 @@ function BaseRadialChart({
       subtitle={subtitle}
       loading={loading}
       isEmpty={data.length === 0}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
       designPreviewOnly={designPreviewOnly}
       legendItems={legendItems}
       height={height}

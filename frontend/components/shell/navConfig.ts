@@ -2,11 +2,9 @@ import type { ComponentType } from "react";
 import {
   BarChart3,
   Bot,
-  Briefcase,
   CheckSquare,
-  ClipboardList,
   Database,
-  FileText,
+  IndianRupee,
   LayoutDashboard,
   Package,
   Settings,
@@ -16,167 +14,130 @@ import {
 
 export type NavSectionGroup =
   | "Overview"
-  | "Intelligence"
-  | "Decision & Action"
+  | "Analytics & Operations"
+  | "Intelligence & Planning"
   | "Workspace";
 
-export type ModuleId =
-  | "dashboard"
-  | "brief"
-  | "data-centre"
-  | "revenue"
-  | "customers"
-  | "inventory"
-  | "workforce"
-  | "copilot"
-  | "actions"
-  | "simulator"
-  | "reports"
-  | "settings";
-
 export interface NavItemConfig {
-  id: ModuleId;
+  id: string;
+  href: string;
   label: string;
   shortLabel: string;
   group: NavSectionGroup;
-  phase: string;
+  phaseBadge?: string;
   description: string;
   icon: ComponentType<{ className?: string }>;
 }
 
 export const NAV_GROUPS: NavSectionGroup[] = [
   "Overview",
-  "Intelligence",
-  "Decision & Action",
+  "Analytics & Operations",
+  "Intelligence & Planning",
   "Workspace",
 ];
 
 export const NAV_ITEMS: NavItemConfig[] = [
   {
-    id: "dashboard",
-    label: "Main Dashboard",
-    shortLabel: "Dashboard",
+    id: "overview",
+    href: "/",
+    label: "Executive Overview",
+    shortLabel: "Overview",
     group: "Overview",
-    phase: "Preview",
     description:
-      "Executive overview shell with metric slots, chart layouts, and design system showcase.",
+      "Business health summary, synthetic sample dataset status, and executive performance layout.",
     icon: LayoutDashboard,
   },
   {
-    id: "brief",
-    label: "Business Brief",
-    shortLabel: "Brief",
-    group: "Overview",
-    phase: "Phase 5",
-    description:
-      "Curated executive narrative combining deterministic KPI changes with Groq-synthesized commentary.",
-    icon: FileText,
-  },
-  {
-    id: "data-centre",
-    label: "Data Centre",
+    id: "data",
+    href: "/data",
+    label: "Data Management",
     shortLabel: "Data",
     group: "Overview",
-    phase: "Phase 1 Live",
+    phaseBadge: "Live",
     description:
-      "Live sample dataset verification, schema quality indicators, bounded CSV preview, and SQLite registration.",
+      "Sample retail dataset validation, schema quality diagnostics, bounded preview, and CSV upload intake.",
     icon: Database,
   },
   {
-    id: "revenue",
-    label: "Revenue Intelligence",
-    shortLabel: "Revenue",
-    group: "Intelligence",
-    phase: "Phase 5",
+    id: "sales",
+    href: "/sales",
+    label: "Sales Analytics",
+    shortLabel: "Sales",
+    group: "Analytics & Operations",
     description:
-      "Margin analysis, discount leakage detection, pricing variance, and channel contribution.",
+      "Sales trends, product performance, categories, regions, channels, and customer segments.",
     icon: BarChart3,
   },
   {
+    id: "finance",
+    href: "/finance",
+    label: "Profit & Finance",
+    shortLabel: "Finance",
+    group: "Analytics & Operations",
+    description:
+      "Revenue, COGS, gross profit, net profit, operating expenses, margins, and discount analysis.",
+    icon: IndianRupee,
+  },
+  {
     id: "customers",
+    href: "/customers",
     label: "Customer Intelligence",
     shortLabel: "Customers",
-    group: "Intelligence",
-    phase: "Phase 5",
+    group: "Analytics & Operations",
     description:
-      "RFM segmentation, cohort retention, lifetime value, and predictive churn risk scoring.",
+      "Customer segments, purchasing behaviour, top customers, retention, and churn risk readiness.",
     icon: Users,
   },
   {
     id: "inventory",
-    label: "Inventory Intelligence",
-    shortLabel: "Inventory",
-    group: "Intelligence",
-    phase: "Phase 5",
+    href: "/inventory",
+    label: "Inventory & Operations",
+    shortLabel: "Operations",
+    group: "Analytics & Operations",
     description:
-      "Stock turnover, days on hand, reorder alerts, ABC Pareto classification, and GMROI.",
+      "Stock indicators, reorder levels, product operations, and employee sales target performance.",
     icon: Package,
   },
   {
-    id: "workforce",
-    label: "Workforce Intelligence",
-    shortLabel: "Workforce",
-    group: "Intelligence",
-    phase: "Phase 5",
+    id: "assistant",
+    href: "/assistant",
+    label: "AI Business Assistant",
+    shortLabel: "Assistant",
+    group: "Intelligence & Planning",
     description:
-      "Employee productivity, target attainment, and labor hours per order efficiency.",
-    icon: Briefcase,
-  },
-  {
-    id: "copilot",
-    label: "AI Copilot",
-    shortLabel: "Copilot",
-    group: "Decision & Action",
-    phase: "Phase 6",
-    description:
-      "Groq-powered orchestrator and 6 specialist agents grounded in Python calculation tools.",
+      "Chat workspace prepared for future Groq-powered business intelligence agents.",
     icon: Bot,
   },
   {
-    id: "actions",
-    label: "Business Action Centre",
-    shortLabel: "Actions",
-    group: "Decision & Action",
-    phase: "Phase 7",
-    description:
-      "Trackable initiatives linked directly to insights with owner assignment and impact verification.",
-    icon: CheckSquare,
-  },
-  {
     id: "simulator",
+    href: "/simulator",
     label: "Growth Simulator",
     shortLabel: "Simulator",
-    group: "Decision & Action",
-    phase: "Phase 8",
+    group: "Intelligence & Planning",
     description:
-      "Interactive lever modeling across price, volume, discounts, churn, and operating costs.",
+      "Interactive lever workspace prepared for what-if scenario modeling and comparison.",
     icon: SlidersHorizontal,
   },
   {
-    id: "reports",
-    label: "Reports",
-    shortLabel: "Reports",
-    group: "Workspace",
-    phase: "Phase 8",
+    id: "actions",
+    href: "/actions",
+    label: "Business Action Centre",
+    shortLabel: "Actions",
+    group: "Intelligence & Planning",
     description:
-      "Exportable executive summaries, calculation audit trails, and periodic board briefings.",
-    icon: ClipboardList,
+      "Initiative tracker prepared for recommendation workflows, owners, and KPI verification.",
+    icon: CheckSquare,
   },
   {
     id: "settings",
+    href: "/settings",
     label: "Settings",
     shortLabel: "Settings",
     group: "Workspace",
-    phase: "Phase 4+",
     description:
-      "Workspace thresholds, currency display preferences, and backend provider diagnostics.",
+      "Live backend diagnostics, Groq configuration status, and workspace threshold preferences.",
     icon: Settings,
   },
 ];
 
-export const MOBILE_PRIMARY_IDS: ModuleId[] = [
-  "dashboard",
-  "data-centre",
-  "revenue",
-  "copilot",
-];
+export const MOBILE_PRIMARY_HREFS = ["/", "/sales", "/assistant", "/data"] as const;

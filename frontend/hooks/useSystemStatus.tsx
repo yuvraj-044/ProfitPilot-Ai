@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { apiClient, ApiClientError } from "@/lib/api";
 import type {
@@ -21,9 +28,12 @@ export interface SystemStatusState {
   preview: DatasetPreviewResponse | null;
   refresh: () => Promise<void>;
   registerSampleDataset: () => Promise<SampleDatasetLoadResponse | null>;
+  loadPreviewPage: (limit?: number, offset?: number) => Promise<void>;
 }
 
-export function useSystemStatus(): SystemStatusState {
+const SystemStatusContext = createContext<SystemStatusState | null>(null);
+
+export function SystemStatusProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [registering, setRegistering] = useState<boolean>(false);
   const [backendReachable, setBackendReachable] = useState<boolean>(false);
@@ -33,6 +43,15 @@ export function useSystemStatus(): SystemStatusState {
   const [sampleSummary, setSampleSummary] =
     useState<DatasetValidationSummary | null>(null);
   const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
+
+  const loadPreviewPage = useCallback(async (limit = 10, offset = 0) => {
+    try {
+      const previewRes = await apiClient.getSampleDatasetPreview(limit, offset);
+      setPreview(previewRes);
+    } catch {
+      setPreview(null);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -47,12 +66,7 @@ export function useSystemStatus(): SystemStatusState {
       setBackendReachable(true);
 
       if (summaryRes.available) {
-        try {
-          const previewRes = await apiClient.getSampleDatasetPreview(5, 0);
-          setPreview(previewRes);
-        } catch {
-          setPreview(null);
-        }
+        await loadPreviewPage(10, 0);
       } else {
         setPreview(null);
       }
@@ -71,7 +85,7 @@ export function useSystemStatus(): SystemStatusState {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadPreviewPage]);
 
   const registerSampleDataset = useCallback(async () => {
     setRegistering(true);
@@ -100,16 +114,31 @@ export function useSystemStatus(): SystemStatusState {
     void refresh();
   }, [refresh]);
 
-  return {
-    loading,
-    registering,
-    backendReachable,
-    error,
-    actionMessage,
-    health,
-    sampleSummary,
-    preview,
-    refresh,
-    registerSampleDataset,
-  };
+  return (
+    <SystemStatusContext.Provider
+      value={{
+        loading,
+        registering,
+        backendReachable,
+        error,
+        actionMessage,
+        health,
+        sampleSummary,
+        preview,
+        refresh,
+        registerSampleDataset,
+        loadPreviewPage,
+      }}
+    >
+      {children}
+    </SystemStatusContext.Provider>
+  );
+}
+
+export function useSystemStatus(): SystemStatusState {
+  const ctx = useContext(SystemStatusContext);
+  if (!ctx) {
+    throw new Error("useSystemStatus must be used within a SystemStatusProvider");
+  }
+  return ctx;
 }

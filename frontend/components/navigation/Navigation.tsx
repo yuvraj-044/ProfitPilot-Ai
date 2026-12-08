@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils";
 export interface SidebarNavItemProps {
   label: string;
   icon: ReactNode;
+  href?: string;
   active?: boolean;
   collapsed?: boolean;
   badgeText?: string;
@@ -19,26 +21,22 @@ export interface SidebarNavItemProps {
 export function SidebarNavItem({
   label,
   icon,
+  href,
   active = false,
   collapsed = false,
   badgeText,
   onClick,
 }: SidebarNavItemProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={collapsed ? label : undefined}
-      aria-label={collapsed ? label : undefined}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "group relative flex w-full items-center rounded-md text-left text-[13.5px] transition-colors duration-150",
-        collapsed ? "justify-center px-2 py-2.5" : "justify-between px-3 py-2",
-        active
-          ? "border border-ink bg-surface-elevated font-semibold text-ink shadow-subtle"
-          : "border border-transparent text-text-secondary hover:bg-surface-secondary/80 hover:text-ink"
-      )}
-    >
+  const classes = cn(
+    "group relative flex w-full items-center rounded-md text-left text-[13.5px] transition-colors duration-150",
+    collapsed ? "justify-center px-2 py-2.5" : "justify-between px-3 py-2",
+    active
+      ? "border border-ink bg-surface-elevated font-semibold text-ink shadow-subtle"
+      : "border border-transparent text-text-secondary hover:bg-surface-secondary/80 hover:text-ink"
+  );
+
+  const inner = (
+    <>
       {active && !collapsed && (
         <span
           aria-hidden="true"
@@ -68,6 +66,34 @@ export function SidebarNavItem({
           {badgeText}
         </span>
       )}
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        onClick={onClick}
+        title={collapsed ? label : undefined}
+        aria-label={collapsed ? label : undefined}
+        aria-current={active ? "page" : undefined}
+        className={classes}
+      >
+        {inner}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={collapsed ? label : undefined}
+      aria-label={collapsed ? label : undefined}
+      aria-current={active ? "page" : undefined}
+      className={classes}
+    >
+      {inner}
     </button>
   );
 }
