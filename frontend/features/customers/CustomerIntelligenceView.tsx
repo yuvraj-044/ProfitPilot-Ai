@@ -1,163 +1,318 @@
 "use client";
 
-import { useState } from "react";
-import { Users } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Repeat, UserCheck, Users } from "lucide-react";
 
+import { AnalyticsFilterBar } from "@/components/bi/AnalyticsFilterBar";
+import {
+  AnalyticsEmptyFilterState,
+  AnalyticsNoDatasetState,
+  AnalyticsNoticesBanner,
+} from "@/components/bi/AnalyticsStates";
 import {
   EditorialBarChart,
   EditorialDonutChart,
 } from "@/components/charts/EditorialCharts";
-import { EmptyState } from "@/components/feedback/Feedback";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/components/data-display/DataDisplay";
+import { ErrorState, LoadingSkeleton } from "@/components/feedback/Feedback";
 import { Tabs } from "@/components/navigation/Navigation";
 import { Badge } from "@/components/ui/Badge";
 import { Card, MetricCard } from "@/components/ui/Card";
-import { SearchInput, Select } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Input";
 import {
   OverlineLabel,
   PageHeading,
+  SectionHeading,
   SupportingText,
 } from "@/components/ui/Typography";
+import { useAnalyticsFilters } from "@/hooks/useAnalyticsFilters";
 import { useSystemStatus } from "@/hooks/useSystemStatus";
+import { apiClient, ApiClientError } from "@/lib/api";
+import { colors } from "@/lib/design-tokens";
+import {
+  formatCompactInr,
+  formatInr,
+  formatNumber,
+  formatPct,
+} from "@/lib/utils";
+import type {
+  CustomerSegmentItem,
+  CustomersSegmentsResponse,
+  CustomersSummaryResponse,
+  CustomersTopResponse,
+  TopCustomerItem,
+} from "@/types/api";
 
 export function CustomerIntelligenceView() {
-  const { sampleSummary } = useSystemStatus();
+  const { activeDataset } = useSystemStatus();
+  const { filters, resetFilters } = useAnalyticsFilters();
+
   const [activeTab, setActiveTab] = useState("segments");
-  const [segmentFilter, setSegmentFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [topLimit, setTopLimit] = useState(20);
+
+  const [summaryRes, setSummaryRes] = useState<CustomersSummaryResponse | null>(null);
+  const [segmentsRes, setSegmentsRes] = useState<CustomersSegmentsResponse | null>(null);
+  const [topRes, setTopRes] = useState<CustomersTopResponse | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [noActiveDataset, setNoActiveDataset] = useState(false);
+
+  const loadCustomers = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setNoActiveDataset(false);
+    try {
+      const [sum, seg, top] = await Promise.all([
+        apiClient.getCustomersSummary(filters),
+        apiClient.getCustomersSegments(filters),
+        apiClient.getCustomersTop(filters, topLimit),
+      ]);
+      setSummaryRes(sum);
+      setSegmentsRes(seg);
+      setTopRes(top);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 404) {
+        setNoActiveDataset(true);
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load customer analytics."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, topLimit]);
+
+  useEffect(() => {
+    void loadCustomers();
+  }, [loadCustomers]);
+
+  const segmentColumns: DataTableColumn<CustomerSegmentItem>[] = [
+    { key: "segment", header: "Customer Segment", render: (r) => <span className="font-medium text-ink">{r.customer_segment}</span> },
+    { key: "customers", header: "Customers", align: "right", numeric: true, render: (r) => formatNumber(r.customers) },
+    { key: "repeat", header: "Repeat Rate", align: "right", numeric: true, render: (r) => formatPct(r.repeat_rate_pct) },
+    { key: "orders", header: "Orders", align: "right", numeric: true, render: (r) => formatNumber(r.orders) },
+    { key: "aov", header: "AOV", align: "right", numeric: true, render: (r) => formatInr(r.average_order_value) },
+    { key: "revenue", header: "Revenue", align: "right", numeric: true, render: (r) => formatInr(r.revenue) },
+    { key: "net_profit", header: "Net Profit", align: "right", numeric: true, render: (r) => formatInr(r.net_profit) },
+    { key: "share", header: "Rev Share", align: "right", numeric: true, render: (r) => formatPct(r.revenue_share_pct) },
+  ];
+
+  const topCustomerColumns: DataTableColumn<TopCustomerItem>[] = [
+    {
+      key: "customer_id",
+      header: "Customer",
+      render: (r) => (
+        <div>
+          <p className="font-mono text-xs font-semibold text-ink">{r.customer_id}</p>
+          <p className="text-[11px] text-text-muted">
+            {r.customer_segment ?? "Unspecified"}
+            {r.region ? ` • ${r.region}` : ""}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "repeat",
+      header: "Status",
+      render: (r) => (
+        <Badge variant={r.is_repeat_customer ? "success" : "neutral"}>
+          {r.is_repeat_customer ? "Repeat" : "Single-Order"}
+        </Badge>
+      ),
+    },
+    { key: "orders", header: "Orders", align: "right", numeric: true, render: (r) => formatNumber(r.orders) },
+    { key: "units", header: "Units", align: "right", numeric: true, render: (r) => formatNumber(r.units_sold) },
+    { key: "aov", header: "AOV", align: "right", numeric: true, render: (r) => formatInr(r.average_order_value) },
+    { key: "revenue", header: "Revenue", align: "right", numeric: true, render: (r) => formatInr(r.revenue) },
+    { key: "net_profit", header: "Net Profit", align: "right", numeric: true, render: (r) => formatInr(r.net_profit) },
+    {
+      key: "recency",
+      header: "Last Order (Recency)",
+      align: "right",
+      numeric: true,
+      render: (r) =>
+        r.last_order_date ? (
+          <span>
+            {r.last_order_date}
+            {r.days_since_last_order !== null ? ` (${r.days_since_last_order}d)` : ""}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+  ];
+
+  const sum = summaryRes?.summary;
 
   return (
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <OverlineLabel>Analytics &amp; Operations</OverlineLabel>
-          <Badge variant="neutral">Analytics &amp; ML Not Connected Yet</Badge>
+          <Badge variant="success">Python Engine Connected</Badge>
         </div>
         <PageHeading className="mt-1">Customer Intelligence</PageHeading>
         <SupportingText className="mt-1">
-          Customer segmentation, purchasing behaviour, top customer rankings, and
-          predictive churn modeling prepared for Phase 5.
+          Unique customer cohorts, repeat-order behavior, segment contribution,
+          and top customer revenue concentration.
         </SupportingText>
       </div>
 
-      {/* Filters */}
-      <Card className="p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Select
-            label="Customer Segment Filter"
-            value={segmentFilter}
-            onChange={(e) => setSegmentFilter(e.target.value)}
-            options={[
-              { value: "all", label: "All Segments" },
-              { value: "Loyal", label: "Loyal" },
-              { value: "Regular", label: "Regular" },
-              { value: "New", label: "New" },
-              { value: "High Value", label: "High Value" },
-            ]}
-          />
-          <SearchInput
-            label="Search Customer ID"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onClear={() => setSearchQuery("")}
-            placeholder="e.g. C0241 (queries activate in Phase 5)..."
-          />
-        </div>
-      </Card>
-
-      {/* Customer Metrics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          label="Unique Customers (Sample CSV)"
-          value={
-            sampleSummary?.available
-              ? String(sampleSummary.unique_customers)
-              : "—"
-          }
-          statusLabel={
-            sampleSummary?.available ? "Verified Count" : "Awaiting Backend"
-          }
-          statusVariant={sampleSummary?.available ? "success" : "neutral"}
-          helperText="Observed distinct customer_id count in synthetic CSV."
-          icon={<Users className="h-4 w-4" />}
-          accentTone="lime"
-        />
-        <MetricCard
-          label="Repeat Purchase Rate"
-          value="—"
-          statusLabel="Analytics not connected yet"
-          helperText="Computes from order history in Phase 5."
-        />
-        <MetricCard
-          label="Average Customer LTV (INR)"
-          value="—"
-          statusLabel="Analytics not connected yet"
-          helperText="Computes in Phase 5."
-          accentTone="plum"
-        />
-        <MetricCard
-          label="Churn Risk Cohort"
-          value="—"
-          statusLabel="ML not connected yet"
-          helperText="Scikit-learn churn model connects in Phase 5."
-          accentTone="coral"
-        />
-      </div>
-
-      <Tabs
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          { id: "segments", label: "Segment Breakdown" },
-          { id: "behaviour", label: "Purchasing Behaviour" },
-          { id: "top", label: "Top Customers" },
-        ]}
+      <AnalyticsFilterBar
+        datasetName={summaryRes?.dataset_name ?? activeDataset?.original_filename}
+        filteredRowCount={summaryRes?.filtered_row_count}
+        sourceRowCount={summaryRes?.source_row_count}
       />
 
-      {activeTab === "segments" && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="min-w-0">
-            <EditorialDonutChart
-              title="Customer Segment Distribution"
-              subtitle={`Filter: ${segmentFilter}`}
-              data={[]}
-              emptyTitle="Customer segmentation not connected yet"
-              emptyDescription="Segment counts and revenue shares calculate in Phase 5."
-            />
-          </div>
-          <div className="min-w-0">
-            <EditorialBarChart
-              title="Segment Revenue Contribution"
-              subtitle="Grouped by customer_segment"
-              data={[]}
-              xKey="segment"
-              series={[]}
-              emptyTitle="Segment revenue not connected yet"
-              emptyDescription="Deterministic segment aggregations connect in Phase 5."
-            />
-          </div>
+      {error && (
+        <ErrorState
+          title="Unable to load customer analytics"
+          message={error}
+          onRetry={() => void loadCustomers()}
+        />
+      )}
+
+      {noActiveDataset ? (
+        <AnalyticsNoDatasetState />
+      ) : loading && !sum ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((idx) => (
+            <Card key={idx} className="p-5">
+              <LoadingSkeleton lines={3} />
+            </Card>
+          ))}
         </div>
-      )}
+      ) : summaryRes && summaryRes.filtered_row_count === 0 ? (
+        <AnalyticsEmptyFilterState onReset={resetFilters} />
+      ) : sum ? (
+        <>
+          <AnalyticsNoticesBanner
+            methodology={summaryRes?.methodology}
+            warnings={summaryRes?.warnings}
+          />
 
-      {activeTab === "behaviour" && (
-        <EditorialBarChart
-          title="Order Frequency & Basket Size Distribution"
-          subtitle="Awaiting Python cohort & RFM calculations"
-          data={[]}
-          xKey="bucket"
-          series={[]}
-          emptyTitle="Purchasing behaviour not connected yet"
-          emptyDescription="RFM and repeat order distributions compute in Phase 5."
-        />
-      )}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              label="Unique Customers"
+              value={formatNumber(sum.total_customers)}
+              statusLabel={`${formatNumber(sum.total_orders)} orders`}
+              statusVariant="informational"
+              helperText={`${sum.orders_per_customer.toFixed(2)} avg orders per customer`}
+              icon={<Users className="h-4 w-4" />}
+            />
+            <MetricCard
+              label="Repeat Customers"
+              value={formatNumber(sum.repeat_customers)}
+              statusLabel={formatPct(sum.repeat_customer_rate_pct)}
+              statusVariant="success"
+              helperText={`${formatNumber(sum.one_time_customers)} single-order customers`}
+              icon={<Repeat className="h-4 w-4" />}
+              accentTone="lime"
+            />
+            <MetricCard
+              label="Revenue per Customer"
+              value={formatInr(sum.revenue_per_customer)}
+              helperText={`Total revenue: ${formatCompactInr(sum.total_revenue)}`}
+              icon={<UserCheck className="h-4 w-4" />}
+              accentTone="plum"
+            />
+            <MetricCard
+              label="Reference Recency Date"
+              value={sum.reference_date ?? "—"}
+              helperText="Latest order_date in filtered scope (recency baseline)"
+              accentTone="coral"
+            />
+          </section>
 
-      {activeTab === "top" && (
-        <EmptyState
-          title="Top customers table not connected yet"
-          description={`Customer rankings and LTV scores across the ${
-            sampleSummary?.available ? sampleSummary.unique_customers : 250
-          } synthetic customers will load here in Phase 5.`}
-        />
-      )}
+          <Tabs
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              {
+                id: "segments",
+                label: "Segment Mix",
+                badge: String(segmentsRes?.items.length ?? 0),
+              },
+              {
+                id: "top",
+                label: "Top Customers",
+                badge: String(topRes?.items.length ?? 0),
+              },
+            ]}
+          />
+
+          {activeTab === "segments" && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <EditorialBarChart
+                  title="Revenue & Net Profit by Segment"
+                  data={(segmentsRes?.items ?? []).map((s) => ({
+                    segment: s.customer_segment,
+                    revenue: s.revenue,
+                    net_profit: s.net_profit,
+                  }))}
+                  xKey="segment"
+                  unitLabel="₹"
+                  series={[
+                    { dataKey: "revenue", label: "Revenue (INR)", color: colors.chart.primary },
+                    { dataKey: "net_profit", label: "Net Profit (INR)", color: colors.chart.tertiary },
+                  ]}
+                />
+                <EditorialDonutChart
+                  title="Segment Revenue Share"
+                  data={(segmentsRes?.items ?? []).map((s) => ({
+                    name: s.customer_segment,
+                    value: s.revenue,
+                  }))}
+                  unitLabel="₹"
+                />
+              </div>
+              <DataTable
+                columns={segmentColumns}
+                rows={segmentsRes?.items ?? []}
+                rowKey={(r) => r.customer_segment}
+              />
+            </div>
+          )}
+
+          {activeTab === "top" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <SectionHeading>Top Revenue Accounts</SectionHeading>
+                  <SupportingText>
+                    Recency days computed relative to {topRes?.reference_date ?? "latest dataset date"}.
+                  </SupportingText>
+                </div>
+                <div className="w-40">
+                  <Select
+                    aria-label="Top customers limit"
+                    value={String(topLimit)}
+                    onChange={(e) => setTopLimit(Number(e.target.value))}
+                    options={[
+                      { value: "10", label: "Top 10" },
+                      { value: "20", label: "Top 20" },
+                      { value: "50", label: "Top 50" },
+                    ]}
+                  />
+                </div>
+              </div>
+              <DataTable
+                columns={topCustomerColumns}
+                rows={topRes?.items ?? []}
+                rowKey={(r) => r.customer_id}
+              />
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

@@ -280,3 +280,15 @@ This document catalogs all features for ProfitPilot AI, clearly separating **MVP
 2. **Agent Tool Design**: Each agent's tools are pure Python functions — no LLM computation. Tools return typed data; LLM formats explanations.
 3. **No Auth Implications**: Single workspace means all data visible to anyone with URL. Not suitable for sensitive multi-user environments.
 4. **Groq Dependency**: All AI features require Groq API availability. Degraded mode shows cached insights with "AI unavailable" banner.
+
+
+---
+
+## Phase 5 Implemented Analytics Capabilities
+
+- **Executive Overview (`/`)**: Deterministic Revenue, COGS, Gross Profit, Net Profit, Shipping, Operating Expenses, margins, AOV, ASP, period-over-period comparisons, time-series trends, category/region breakdowns, top products, and rule-based deterministic insights.
+- **Sales Analytics (`/sales`)**: Multi-granularity trends (`daily`, `weekly`, `monthly`, `quarterly`), product rankings (`revenue`, `profit`, `units_sold`), category mix, regional & city breakdown (exposing `missing_city_records`), sales channels, and payment methods.
+- **Profit & Finance (`/finance`)**: P&L waterfall KPIs, revenue vs. cost trajectories, COGS/Shipping/OpEx component structure, category margins, and configurable discount threshold tier comparisons (`threshold_pct`).
+- **Customer Intelligence (`/customers`)**: Unique vs. repeat customers (`nunique(order_id) > 1`), segment mix, and top revenue customer accounts with recency measured against dataset `reference_date`.
+- **Inventory & Operations (`/inventory`)**: Illustrative latest-snapshot inventory status (`out_of_stock_snapshot`, `at_or_below_reorder`, `near_reorder_buffer`, `healthy_snapshot`), reorder watchlist, and per-employee order handling summaries (excluding missing hours from totals).
+- **Shared Cross-Page Filtering**: Unified 10-dimension filtering (`start_date`, `end_date`, `region`, `city`, `category`, `product`, `sales_channel`, `customer_segment`, `payment_method`, `marketing_campaign`, preserving `"None"`).

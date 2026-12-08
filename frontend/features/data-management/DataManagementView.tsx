@@ -76,6 +76,7 @@ export function DataManagementView() {
     loading: systemLoading,
     registering,
     backendReachable,
+    error: systemError,
     activeDataset,
     sampleSummary,
     refresh: refreshSystemStatus,
@@ -101,6 +102,7 @@ export function DataManagementView() {
   const [validationReport, setValidationReport] =
     useState<DatasetValidationReport | null>(null);
   const [inspectLoading, setInspectLoading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   // Upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -155,19 +157,37 @@ export function DataManagementView() {
   const loadSelectedDetails = useCallback(
     async (datasetId: number, page = 1) => {
       setInspectLoading(true);
+      setPreviewData(null);
+      setProfileData(null);
+      setValidationReport(null);
       try {
-        const [prev, prof, val] = await Promise.all([
+        const [prevRes, profRes, valRes] = await Promise.allSettled([
           apiClient.getDatasetPreview(datasetId, page, PREVIEW_PAGE_SIZE),
           apiClient.getDatasetProfile(datasetId),
           apiClient.validateDataset(datasetId),
         ]);
-        setPreviewData(prev);
-        setPreviewPage(prev.page);
-        setProfileData(prof);
-        setValidationReport(val);
-      } catch (err) {
-        if (err instanceof ApiClientError) {
-          setFeedbackError(err.message);
+
+        if (prevRes.status === "fulfilled") {
+          setPreviewData(prevRes.value);
+          setPreviewPage(prevRes.value.page);
+        }
+        if (profRes.status === "fulfilled") {
+          setProfileData(profRes.value);
+        }
+        if (valRes.status === "fulfilled") {
+          setValidationReport(valRes.value);
+        }
+
+        const firstFailure = [prevRes, profRes, valRes].find(
+          (r) => r.status === "rejected"
+        );
+        if (firstFailure && firstFailure.status === "rejected") {
+          const reason = firstFailure.reason;
+          setFeedbackError(
+            reason instanceof ApiClientError
+              ? reason.message
+              : "Failed to inspect selected dataset."
+          );
         }
       } finally {
         setInspectLoading(false);
@@ -317,9 +337,26 @@ export function DataManagementView() {
     }
   };
 
-  const handlePreviewPageChange = (nextPage: number) => {
+  const handlePreviewPageChange = async (nextPage: number) => {
     if (selectedDatasetId === null) return;
-    void loadSelectedDetails(selectedDatasetId, nextPage);
+    setPreviewLoading(true);
+    try {
+      const prev = await apiClient.getDatasetPreview(
+        selectedDatasetId,
+        nextPage,
+        PREVIEW_PAGE_SIZE
+      );
+      setPreviewData(prev);
+      setPreviewPage(prev.page);
+    } catch (err) {
+      setFeedbackError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to load preview page."
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
   const selectedDataset =
@@ -410,6 +447,12 @@ export function DataManagementView() {
             <Button
               variant="primary"
               size="sm"
+              disabled={row.validation_status === "failed"}
+              title={
+                row.validation_status === "failed"
+                  ? "Cannot activate a dataset that failed validation"
+                  : undefined
+              }
               leftIcon={<Power className="h-3 w-3" />}
               onClick={() => setConfirmActivateTarget(row)}
             >
@@ -561,10 +604,10 @@ export function DataManagementView() {
         </div>
       </div>
 
-      {feedbackError && (
+      {(feedbackError || systemError) && (
         <ErrorState
           title="Dataset operation error"
-          message={feedbackError}
+          message={feedbackError || systemError || ""}
           onRetry={() => {
             setFeedbackError(null);
             void refreshSystemStatus();
@@ -824,6 +867,12 @@ export function DataManagementView() {
                 <Button
                   variant="primary"
                   size="sm"
+                  disabled={selectedDataset.validation_status === "failed"}
+                  title={
+                    selectedDataset.validation_status === "failed"
+                      ? "Cannot activate a dataset that failed validation"
+                      : undefined
+                  }
                   onClick={() => setConfirmActivateTarget(selectedDataset)}
                 >
                   Activate Dataset
@@ -877,7 +926,9 @@ export function DataManagementView() {
                 }
               />
 
-              {previewData && previewData.records.length > 0 ? (
+              {previewLoading ? (
+                <LoadingSkeleton lines={4} />
+              ) : previewData && previewData.records.length > 0 ? (
                 <>
                   <DataTable
                     columns={previewColumns}
@@ -887,7 +938,9 @@ export function DataManagementView() {
                   <Pagination
                     page={previewData.page}
                     totalPages={previewData.total_pages}
-                    onPageChange={handlePreviewPageChange}
+                    onPageChange={(nextPage) =>
+                      void handlePreviewPageChange(nextPage)
+                    }
                   />
                 </>
               ) : (

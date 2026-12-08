@@ -1,6 +1,7 @@
 """Dataset profiling, structural validation, and retail schema consistency engine."""
 
 import csv
+import io
 import re
 from pathlib import Path
 from typing import Any, Literal
@@ -90,10 +91,11 @@ def _extract_raw_headers(csv_path: Path) -> list[str]:
     for encoding in ("utf-8-sig", "utf-8", "latin-1"):
         try:
             text = raw.decode(encoding)
-            lines = [line for line in text.splitlines() if line.strip() != ""]
-            if not lines:
-                return []
-            return next(csv.reader([lines[0]]))
+            reader = csv.reader(io.StringIO(text))
+            for row in reader:
+                if len(row) > 0:
+                    return row
+            return []
         except UnicodeDecodeError:
             continue
     return []
@@ -127,7 +129,7 @@ def _infer_column_type(
     return "string"
 
 
-def _compute_missing_summary(df: pd.DataFrame) -> MissingValuesSummary:
+def compute_missing_summary(df: pd.DataFrame) -> MissingValuesSummary:
     """Count truly empty/whitespace cells per column without coercing 'None'."""
     columns_with_missing: dict[str, int] = {}
     total_missing = 0
@@ -208,7 +210,7 @@ class ValidationService:
                 )
             )
 
-        missing_summary = _compute_missing_summary(frame)
+        missing_summary = compute_missing_summary(frame)
 
         # Count completely empty rows and completely duplicate rows (never deleting any)
         if row_count > 0 and col_count > 0:

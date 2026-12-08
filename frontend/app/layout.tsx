@@ -6,6 +6,7 @@ import {
   Manrope,
 } from "next/font/google";
 import "./globals.css";
+import { AnalyticsFilterProvider } from "@/hooks/useAnalyticsFilters";
 import { WorkspaceShell } from "@/components/shell/WorkspaceShell";
 import { SystemStatusProvider } from "@/hooks/useSystemStatus";
 
@@ -52,7 +53,9 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased selection:bg-signal selection:text-text-signal">
         <SystemStatusProvider>
-          <WorkspaceShell>{children}</WorkspaceShell>
+          <AnalyticsFilterProvider>
+            <WorkspaceShell>{children}</WorkspaceShell>
+          </AnalyticsFilterProvider>
         </SystemStatusProvider>
       </body>
     </html>

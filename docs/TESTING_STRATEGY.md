@@ -699,3 +699,11 @@ Run locally:
 cd backend && ./venv/bin/pytest -v && ruff check app tests
 cd frontend && npm run lint && npm run typecheck && npm run build
 ```
+
+
+---
+
+## Phase 5 Analytics Verification Suite
+
+- `backend/tests/test_analytics_unit.py`: Deterministic unit tests against controlled synthetic DataFrames covering KPI formulas, half-vs-half and equal-length period comparisons, `"None"` campaign filter preservation, blank-vs-zero non-imputation, customer repeat counting (`nunique(order_id) > 1`), inventory same-date tie reporting, operations missing-hours exclusion, configurable insight thresholds, and `MissingRequiredColumnsError`.
+- `backend/tests/test_analytics_api.py`: FastAPI `TestClient` integration tests verifying `404` without active dataset, `200` across all 20 `/api/analytics/*` endpoints against the bundled sample CSV with exact arithmetic reconciliation (`3485772.60` revenue, `1911525.00` COGS, `1574247.60` gross profit, `70192.72` shipping, `59978.28` OpEx, `1444076.60` net profit, `307640.40` discounts), `"None"` filter (`684` rows), empty filtered range (`0` rows, `200`), invalid filters (`422`), and arbitrary CSV missing required columns (`422`).

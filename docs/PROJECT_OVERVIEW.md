@@ -94,3 +94,12 @@ ProfitPilot AI empowers small and medium businesses to operate with the analytic
 | CSV schema variability breaks ingestion | High | Medium | Robust schema inference + user mapping UI + validation reports |
 | LLM hallucination in financial explanations | Medium | High | Strict tool-calling architecture; Python validates all numbers |
 | Single-workspace model limits adoption | Low | Medium | Design data model for multi-tenancy from day one |
+
+
+---
+
+## Phase 5 Implementation Update — Deterministic Business Analytics Engine
+
+- Implemented `backend/app/analytics/` (`formatting.py`, `preparation.py`, `filters.py`, `metrics.py`, `products.py`, `regions.py`, `sales.py`, `finance.py`, `customers.py`, `inventory.py`, `operations.py`, `insights.py`, and `engine.py`) backed strictly by `ActiveDatasetService` and Pandas/NumPy.
+- Connected all 5 Phase 3 analytics workspaces (`/`, `/sales`, `/finance`, `/customers`, `/inventory`) to live `/api/analytics/*` endpoints with shared cross-page filtering (`AnalyticsFilterProvider` + `AnalyticsFilterBar`) and INR (`₹`) formatting.
+- Verified exact calculation parity against the bundled retail dataset (`1,500` rows): Revenue `₹34,85,772.60`, COGS `₹19,11,525.00`, Gross Profit `₹15,74,247.60`, Shipping `₹70,192.72`, Operating Expenses `₹59,978.28`, Net Profit `₹14,44,076.60`, Discount Amount `₹3,07,640.40`.

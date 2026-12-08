@@ -1,6 +1,7 @@
 """Phase 4 tests for CSV upload security, profiling, validation, active dataset, and deletion."""
 
 import hashlib
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -365,3 +366,54 @@ def test_active_dataset_missing_file_detected(
     assert "missing" in msg.lower()
     with pytest.raises(ActiveDatasetFileMissingError):
         svc.load_active_dataset(db_session)
+
+
+def test_upload_supports_multiline_quoted_csv_fields(client: TestClient) -> None:
+    """Valid RFC-4180 CSV with embedded newlines inside quoted fields must parse cleanly."""
+    csv_bytes = (
+        b'id,notes,amount\n'
+        b'1,"Line one\nLine two",45.50\n'
+        b'2,"Single line",10.00\n'
+    )
+
+    resp = client.post(
+        "/api/datasets/upload",
+        files={"file": ("multiline.csv", csv_bytes, "text/csv")},
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["dataset"]["row_count"] == 2
+    assert body["validation_report"]["validation_status"] == "passed"
+
+
+def test_duplicate_and_empty_headers_fail_validation_and_cannot_activate(
+    client: TestClient,
+) -> None:
+    """Duplicate/blank column names mark dataset failed and block activation."""
+    bad_csv = b"id,id,,value\n1,2,x,10\n"
+    up = client.post(
+        "/api/datasets/upload",
+        files={"file": ("bad_headers.csv", bad_csv, "text/csv")},
+    )
+    assert up.status_code == 201
+    body = up.json()
+    assert body["validation_report"]["validation_status"] == "failed"
+    codes = {e["code"] for e in body["validation_report"]["errors"]}
+    assert "duplicate_column_names" in codes
+    assert "empty_column_names" in codes
+
+    # Activating a failed dataset must return 422
+    ds_id = body["dataset_id"]
+    act = client.post(f"/api/datasets/{ds_id}/activate")
+    assert act.status_code == 422
+
+
+def test_sample_endpoint_does_not_expose_absolute_server_path(
+    client: TestClient,
+) -> None:
+    """GET /api/datasets/sample must not leak host filesystem directories."""
+    resp = client.get("/api/datasets/sample")
+    assert resp.status_code == 200
+    file_path = resp.json()["file_path"]
+    assert not Path(file_path).is_absolute()
+    assert file_path == "sample_data/profitpilot_retail_business.csv"

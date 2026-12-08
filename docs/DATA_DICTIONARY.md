@@ -60,3 +60,20 @@ This document defines the schema, semantics, validation rules, and known limitat
    - Operating Expenses: `₹59,978.28`
    - Net Profit: `₹14,44,076.60`
    - Discount Amount: `₹3,07,640.40`
+
+
+---
+
+## Phase 5 Analytics Field & Metric Semantics
+
+- **Core Financial Formulas**:
+  - `Gross Profit = sum(revenue_inr) - sum(cogs_inr)`
+  - `Net Profit = Gross Profit - sum(shipping_cost_inr) - sum(operating_expense_inr)`
+  - `Gross Margin % = Gross Profit / Revenue * 100`
+  - `Net Margin % = Net Profit / Revenue * 100`
+  - `Average Order Value = Revenue / count(distinct order_id)`
+- **Data Integrity Rules**:
+  - `marketing_campaign = "None"` represents orders with no campaign (`684` rows in sample CSV) and is never collapsed into null/blank (`6` missing rows).
+  - Missing `city`, `employee_hours_for_order`, and stock fields remain `pd.NA` / `None` and are reported explicitly (`missing_city_records`, `missing_hours_records`, `unknown_snapshot`).
+  - `employee_monthly_sales_target_inr` is a transaction-level field and excluded from summation.
+  - `stock_on_hand_at_order` is evaluated solely as latest transaction snapshot per `product_id` (no fabricated turnover/DOH/stockout forecasts).

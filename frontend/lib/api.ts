@@ -1,4 +1,8 @@
 import type {
+  AnalyticsFilterState,
+  CustomersSegmentsResponse,
+  CustomersSummaryResponse,
+  CustomersTopResponse,
   Dataset,
   DatasetActivationResponse,
   DatasetDeleteResponse,
@@ -7,10 +11,29 @@ import type {
   DatasetUploadResponse,
   DatasetValidationReport,
   DatasetValidationSummary,
+  FilterOptionsResponse,
+  FinanceDiscountsResponse,
+  FinanceExpensesResponse,
+  FinanceSummaryResponse,
+  FinanceTrendsResponse,
   GroqConfigStatus,
   HealthResponse,
+  InsightsResponse,
+  InventoryReorderAlertsResponse,
+  InventorySummaryResponse,
+  OperationsSummaryResponse,
+  OverviewAnalyticsResponse,
   PaginatedDatasetResponse,
+  ProductSortBy,
+  SalesCategoriesResponse,
+  SalesChannelsResponse,
+  SalesPaymentsResponse,
+  SalesProductsResponse,
+  SalesRegionsResponse,
+  SalesSummaryResponse,
+  SalesTrendsResponse,
   SampleDatasetLoadResponse,
+  TrendGranularity,
 } from "@/types/api";
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
@@ -241,4 +264,196 @@ export const apiClient = {
       xhr.send(formData);
     });
   },
+
+  // ===========================================================================
+  // Phase 5: Business Analytics API
+  // ===========================================================================
+
+  getAnalyticsFilterOptions(): Promise<FilterOptionsResponse> {
+    return requestJson<FilterOptionsResponse>("/api/analytics/filters");
+  },
+
+  getAnalyticsOverview(
+    filters?: Partial<AnalyticsFilterState>,
+    granularity: TrendGranularity = "monthly"
+  ): Promise<OverviewAnalyticsResponse> {
+    return requestJson<OverviewAnalyticsResponse>(
+      withQuery("/api/analytics/overview", { ...filters, granularity })
+    );
+  },
+
+  getSalesSummary(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<SalesSummaryResponse> {
+    return requestJson<SalesSummaryResponse>(
+      withQuery("/api/analytics/sales/summary", filters)
+    );
+  },
+
+  getSalesTrends(
+    filters?: Partial<AnalyticsFilterState>,
+    granularity: TrendGranularity = "monthly"
+  ): Promise<SalesTrendsResponse> {
+    return requestJson<SalesTrendsResponse>(
+      withQuery("/api/analytics/sales/trends", { ...filters, granularity })
+    );
+  },
+
+  getSalesProducts(
+    filters?: Partial<AnalyticsFilterState>,
+    options?: { sortBy?: ProductSortBy; limit?: number }
+  ): Promise<SalesProductsResponse> {
+    return requestJson<SalesProductsResponse>(
+      withQuery("/api/analytics/sales/products", {
+        ...filters,
+        sort_by: options?.sortBy ?? "revenue",
+        limit: options?.limit,
+      })
+    );
+  },
+
+  getSalesCategories(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<SalesCategoriesResponse> {
+    return requestJson<SalesCategoriesResponse>(
+      withQuery("/api/analytics/sales/categories", filters)
+    );
+  },
+
+  getSalesRegions(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<SalesRegionsResponse> {
+    return requestJson<SalesRegionsResponse>(
+      withQuery("/api/analytics/sales/regions", filters)
+    );
+  },
+
+  getSalesChannels(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<SalesChannelsResponse> {
+    return requestJson<SalesChannelsResponse>(
+      withQuery("/api/analytics/sales/channels", filters)
+    );
+  },
+
+  getSalesPayments(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<SalesPaymentsResponse> {
+    return requestJson<SalesPaymentsResponse>(
+      withQuery("/api/analytics/sales/payments", filters)
+    );
+  },
+
+  getFinanceSummary(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<FinanceSummaryResponse> {
+    return requestJson<FinanceSummaryResponse>(
+      withQuery("/api/analytics/finance/summary", filters)
+    );
+  },
+
+  getFinanceTrends(
+    filters?: Partial<AnalyticsFilterState>,
+    granularity: TrendGranularity = "monthly"
+  ): Promise<FinanceTrendsResponse> {
+    return requestJson<FinanceTrendsResponse>(
+      withQuery("/api/analytics/finance/trends", { ...filters, granularity })
+    );
+  },
+
+  getFinanceExpenses(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<FinanceExpensesResponse> {
+    return requestJson<FinanceExpensesResponse>(
+      withQuery("/api/analytics/finance/expenses", filters)
+    );
+  },
+
+  getFinanceDiscounts(
+    filters?: Partial<AnalyticsFilterState>,
+    thresholdPct = 15
+  ): Promise<FinanceDiscountsResponse> {
+    return requestJson<FinanceDiscountsResponse>(
+      withQuery("/api/analytics/finance/discounts", {
+        ...filters,
+        threshold_pct: thresholdPct,
+      })
+    );
+  },
+
+  getCustomersSummary(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<CustomersSummaryResponse> {
+    return requestJson<CustomersSummaryResponse>(
+      withQuery("/api/analytics/customers/summary", filters)
+    );
+  },
+
+  getCustomersSegments(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<CustomersSegmentsResponse> {
+    return requestJson<CustomersSegmentsResponse>(
+      withQuery("/api/analytics/customers/segments", filters)
+    );
+  },
+
+  getCustomersTop(
+    filters?: Partial<AnalyticsFilterState>,
+    limit = 20
+  ): Promise<CustomersTopResponse> {
+    return requestJson<CustomersTopResponse>(
+      withQuery("/api/analytics/customers/top", { ...filters, limit })
+    );
+  },
+
+  getInventorySummary(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<InventorySummaryResponse> {
+    return requestJson<InventorySummaryResponse>(
+      withQuery("/api/analytics/inventory/summary", filters)
+    );
+  },
+
+  getInventoryReorderAlerts(
+    filters?: Partial<AnalyticsFilterState>,
+    includeNearReorder = true
+  ): Promise<InventoryReorderAlertsResponse> {
+    return requestJson<InventoryReorderAlertsResponse>(
+      withQuery("/api/analytics/inventory/reorder-alerts", {
+        ...filters,
+        include_near_reorder: includeNearReorder,
+      })
+    );
+  },
+
+  getOperationsSummary(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<OperationsSummaryResponse> {
+    return requestJson<OperationsSummaryResponse>(
+      withQuery("/api/analytics/operations/summary", filters)
+    );
+  },
+
+  getAnalyticsInsights(
+    filters?: Partial<AnalyticsFilterState>
+  ): Promise<InsightsResponse> {
+    return requestJson<InsightsResponse>(
+      withQuery("/api/analytics/insights", filters)
+    );
+  },
 };
+
+function withQuery(
+  path: string,
+  params?: Record<string, string | number | boolean | null | undefined>
+): string {
+  if (!params) return path;
+  const search = new URLSearchParams();
+  for (const [key, val] of Object.entries(params)) {
+    if (val !== undefined && val !== null && String(val).trim() !== "") {
+      search.set(key, String(val));
+    }
+  }
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}

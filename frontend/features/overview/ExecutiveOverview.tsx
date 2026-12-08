@@ -1,14 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Database,
+  Layers,
+  Percent,
   RefreshCw,
-  Sparkles,
+  ShoppingBag,
+  Users,
 } from "lucide-react";
 
+import { AnalyticsFilterBar } from "@/components/bi/AnalyticsFilterBar";
+import {
+  AnalyticsEmptyFilterState,
+  AnalyticsNoDatasetState,
+  AnalyticsNoticesBanner,
+  mapInsightSeverity,
+} from "@/components/bi/AnalyticsStates";
 import {
   DataQualityIndicator,
   DatasetStatusIndicator,
@@ -19,387 +29,482 @@ import {
   EditorialAreaChart,
   EditorialBarChart,
 } from "@/components/charts/EditorialCharts";
-import { MetricDisplay } from "@/components/data-display/DataDisplay";
 import {
-  ErrorState,
-  SuccessNotification,
-} from "@/components/feedback/Feedback";
+  DataTable,
+  type DataTableColumn,
+} from "@/components/data-display/DataDisplay";
+import { ErrorState, LoadingSkeleton } from "@/components/feedback/Feedback";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, InsightCard, MetricCard } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Input";
 import {
   BodyText,
-  CardHeading,
   DisplayHeading,
   OverlineLabel,
   SectionHeading,
   SupportingText,
 } from "@/components/ui/Typography";
+import { useAnalyticsFilters } from "@/hooks/useAnalyticsFilters";
 import { useSystemStatus } from "@/hooks/useSystemStatus";
+import { apiClient, ApiClientError } from "@/lib/api";
 import { colors } from "@/lib/design-tokens";
-
-const DESIGN_PREVIEW_TREND_DATA = [
-  { period: "Jan", baseline: 42, target: 46 },
-  { period: "Feb", baseline: 45, target: 48 },
-  { period: "Mar", baseline: 44, target: 50 },
-  { period: "Apr", baseline: 51, target: 53 },
-  { period: "May", baseline: 54, target: 56 },
-  { period: "Jun", baseline: 58, target: 60 },
-];
-
-const DESIGN_PREVIEW_CATEGORY_DATA = [
-  { category: "Cat A", indexValue: 64 },
-  { category: "Cat B", indexValue: 52 },
-  { category: "Cat C", indexValue: 41 },
-  { category: "Cat D", indexValue: 34 },
-  { category: "Cat E", indexValue: 28 },
-];
+import {
+  formatCompactInr,
+  formatInr,
+  formatNumber,
+  formatPct,
+  formatSignedPct,
+} from "@/lib/utils";
+import type {
+  OverviewAnalyticsResponse,
+  ProductPerformanceItem,
+  TrendGranularity,
+} from "@/types/api";
 
 export function ExecutiveOverview() {
-  const {
-    loading,
-    registering,
-    backendReachable,
-    error,
-    actionMessage,
-    activeDataset,
-    sampleSummary,
-    refresh,
-    registerSampleDataset,
-  } = useSystemStatus();
+  const { sampleSummary, activeDataset, backendReachable, refresh } =
+    useSystemStatus();
+  const { filters, resetFilters } = useAnalyticsFilters();
 
-  const [chartMode, setChartMode] = useState<"empty" | "layout-preview">("empty");
-  const [dismissedNotice, setDismissedNotice] = useState(false);
+  const [granularity, setGranularity] = useState<TrendGranularity>("monthly");
+  const [data, setData] = useState<OverviewAnalyticsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [noActiveDataset, setNoActiveDataset] = useState(false);
 
-  const isLayoutPreview = chartMode === "layout-preview";
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setNoActiveDataset(false);
+    try {
+      const res = await apiClient.getAnalyticsOverview(filters, granularity);
+      setData(res);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 404) {
+        setNoActiveDataset(true);
+        setData(null);
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Failed to load executive analytics."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, granularity]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const trendChartData = (data?.trends ?? []).map((pt) => ({
+    period: pt.period,
+    revenue: pt.revenue,
+    net_profit: pt.net_profit,
+  }));
+
+  const categoryChartData = (data?.categories ?? []).map((cat) => ({
+    category: cat.category,
+    revenue: cat.revenue,
+    net_profit: cat.net_profit,
+  }));
+
+  const regionChartData = (data?.regions ?? []).map((reg) => ({
+    region: reg.region,
+    revenue: reg.revenue,
+    net_profit: reg.net_profit,
+  }));
+
+  const topProductColumns: DataTableColumn<ProductPerformanceItem>[] = [
+    {
+      key: "product_name",
+      header: "Product",
+      render: (row) => (
+        <div>
+          <p className="font-medium text-ink">{row.product_name}</p>
+          <p className="font-mono text-[11px] text-text-muted">
+            {row.product_id}
+            {row.category ? ` • ${row.category}` : ""}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "orders",
+      header: "Orders",
+      align: "right",
+      numeric: true,
+      render: (row) => formatNumber(row.orders),
+    },
+    {
+      key: "units_sold",
+      header: "Units",
+      align: "right",
+      numeric: true,
+      render: (row) => formatNumber(row.units_sold),
+    },
+    {
+      key: "revenue",
+      header: "Revenue",
+      align: "right",
+      numeric: true,
+      render: (row) => formatInr(row.revenue),
+    },
+    {
+      key: "net_profit",
+      header: "Net Profit",
+      align: "right",
+      numeric: true,
+      render: (row) => formatInr(row.net_profit),
+    },
+    {
+      key: "net_margin_pct",
+      header: "Net Margin",
+      align: "right",
+      numeric: true,
+      render: (row) => (
+        <Badge variant={row.net_margin_pct >= 20 ? "success" : "neutral"}>
+          {formatPct(row.net_margin_pct)}
+        </Badge>
+      ),
+    },
+  ];
+
+  const m = data?.metrics;
+  const revDelta = data?.period_comparison.deltas.total_revenue;
+  const netDelta = data?.period_comparison.deltas.net_profit;
 
   return (
     <div className="space-y-6">
-      {/* Executive Welcome Banner */}
-      <section className="rounded-md border border-ink bg-surface-elevated p-5 sm:p-7 shadow-subtle">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-2">
+      {/* Editorial Hero Section */}
+      <section className="rounded-md border border-border-default bg-surface-elevated p-5 shadow-subtle sm:p-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-8">
             <div className="flex flex-wrap items-center gap-2">
-              <OverlineLabel>ProfitPilot AI • Executive Overview</OverlineLabel>
-              <Badge variant="informational">Synthetic Demonstration Dataset</Badge>
+              <Badge variant="success">Python Analytics Active</Badge>
+              {data && (
+                <Badge variant="neutral">
+                  {data.dataset_name} ({formatNumber(data.filtered_row_count)} rows)
+                </Badge>
+              )}
             </div>
-            <DisplayHeading>Clarity for every business decision.</DisplayHeading>
-            <BodyText className="text-text-secondary">
-              A smarter way to understand performance, discover opportunities and
-              drive growth. Dataset readiness and backend health are live below;
-              analytical KPI calculations connect in Phase 5.
+            <DisplayHeading className="mt-3">
+              Clarity for every business decision.
+            </DisplayHeading>
+            <BodyText className="mt-2 max-w-2xl">
+              Deterministic financial, sales, regional, and operational intelligence
+              computed directly by Pandas and NumPy from your active dataset.
             </BodyText>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap gap-2.5 lg:col-span-4 lg:justify-end">
             <Button
-              variant="outline"
+              variant="secondary"
               size="md"
-              loading={loading}
-              leftIcon={<RefreshCw className="h-4 w-4" />}
-              onClick={() => void refresh()}
-            >
-              Verify Backend
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              loading={registering}
-              disabled={!backendReachable || !sampleSummary?.available}
-              leftIcon={<Database className="h-4 w-4" />}
               onClick={() => {
-                setDismissedNotice(false);
-                void registerSampleDataset();
+                void refresh();
+                void loadOverview();
               }}
+              leftIcon={<RefreshCw className="h-4 w-4" />}
             >
-              {sampleSummary?.registered_in_db
-                ? "Sample Dataset Registered"
-                : "Register Sample Dataset"}
+              Refresh Metrics
             </Button>
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
-          <DatasetStatusIndicator
-            backendReachable={backendReachable}
-            available={
-              Boolean(activeDataset) || Boolean(sampleSummary?.available)
-            }
-            registeredInDb={
-              Boolean(activeDataset) || Boolean(sampleSummary?.registered_in_db)
-            }
-            filename={
-              activeDataset?.original_filename ??
-              sampleSummary?.original_filename
-            }
-            rowCount={activeDataset?.row_count ?? sampleSummary?.row_count}
-          />
-          <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
-            <span className="font-mono">
-              {sampleSummary?.available
-                ? `${sampleSummary.date_range.start} → ${sampleSummary.date_range.end} • ${sampleSummary.currency}`
-                : "Awaiting backend dataset check"}
-            </span>
-            <Link
-              href="/data"
-              className="inline-flex items-center gap-1 font-heading font-semibold text-ink underline-offset-4 hover:underline"
-            >
-              <span>Data Management</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+            <Link href="/data">
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<Database className="h-4 w-4" />}
+              >
+                {activeDataset ? "Manage Datasets" : "Select Dataset"}
+              </Button>
             </Link>
           </div>
         </div>
       </section>
 
+      <AnalyticsFilterBar
+        datasetName={data?.dataset_name ?? activeDataset?.original_filename}
+        filteredRowCount={data?.filtered_row_count}
+        sourceRowCount={data?.source_row_count}
+      />
+
       {error && (
         <ErrorState
-          title="Backend connectivity issue"
+          title="Analytics Error"
           message={error}
-          onRetry={() => void refresh()}
+          onRetry={() => void loadOverview()}
         />
       )}
 
-      {actionMessage && !dismissedNotice && (
-        <SuccessNotification
-          title="Dataset registration updated"
-          message={actionMessage}
-          onDismiss={() => setDismissedNotice(true)}
-        />
-      )}
-
-      {/* Executive KPI Grid */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <SectionHeading>Executive KPI Summary</SectionHeading>
-            <SupportingText>
-              KPI values remain unassigned until the Phase 5 Python calculation
-              engine is connected.
-            </SupportingText>
-          </div>
-          <Badge variant="neutral">Analytics Not Connected Yet</Badge>
-        </div>
-
+      {noActiveDataset ? (
+        <AnalyticsNoDatasetState />
+      ) : loading && !data ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <RevenueMetric />
-          <ProfitMetric label="Gross Profit (INR)" tone="lime" />
-          <ProfitMetric label="Net Profit (INR)" tone="plum" />
-          <MetricCard
-            label="Profit Margin (%)"
-            value="—"
-            statusLabel="Analytics not connected yet"
-            statusVariant="neutral"
-            helperText="Gross and net margin percentages compute in Phase 5."
-            accentTone="coral"
-          />
+          {[1, 2, 3, 4].map((idx) => (
+            <Card key={idx} className="p-5">
+              <LoadingSkeleton lines={3} />
+            </Card>
+          ))}
         </div>
-      </section>
+      ) : data && data.filtered_row_count === 0 ? (
+        <AnalyticsEmptyFilterState onReset={resetFilters} />
+      ) : m ? (
+        <>
+          <AnalyticsNoticesBanner
+            methodology={data?.methodology}
+            warnings={[
+              ...(data?.warnings ?? []),
+              ...(data?.period_comparison.incomplete_period_warning
+                ? [data.period_comparison.incomplete_period_warning]
+                : []),
+            ]}
+          />
 
-      {/* Synthetic Sample Dataset Identity & Quality */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="p-4 sm:p-5 lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
-            <div>
-              <OverlineLabel>Synthetic Sample Dataset Telemetry</OverlineLabel>
-              <CardHeading className="mt-0.5">
-                {sampleSummary?.dataset_name ||
-                  "ProfitPilot Retail Business Sample (INR)"}
-              </CardHeading>
+          {/* Primary KPI Row */}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <RevenueMetric
+              connectedValue={formatCompactInr(m.total_revenue)}
+              subtitle={`Exact: ${formatInr(m.total_revenue)} • ${
+                revDelta?.pct_delta !== null && revDelta?.pct_delta !== undefined
+                  ? `${formatSignedPct(revDelta.pct_delta)} vs prior period`
+                  : `${formatNumber(m.total_orders)} unique orders`
+              }`}
+            />
+            <ProfitMetric
+              label="Gross Profit (INR)"
+              connectedValue={formatCompactInr(m.gross_profit)}
+              subtitle={`Exact: ${formatInr(m.gross_profit)} • Margin ${formatPct(m.gross_profit_margin_pct)}`}
+              tone="lime"
+            />
+            <ProfitMetric
+              label="Net Profit (INR)"
+              connectedValue={formatCompactInr(m.net_profit)}
+              subtitle={`Exact: ${formatInr(m.net_profit)} • ${
+                netDelta?.pct_delta !== null && netDelta?.pct_delta !== undefined
+                  ? `${formatSignedPct(netDelta.pct_delta)} vs prior period`
+                  : `Net margin ${formatPct(m.net_profit_margin_pct)}`
+              }`}
+              tone="plum"
+            />
+            <MetricCard
+              label="Average Order Value"
+              value={formatInr(m.average_order_value)}
+              statusLabel={`${formatNumber(m.total_orders)} Orders`}
+              statusVariant="informational"
+              helperText={`${formatNumber(m.total_units_sold)} units • ASP ${formatInr(m.average_selling_price)}`}
+              icon={<ShoppingBag className="h-4 w-4" />}
+              accentTone="coral"
+            />
+          </section>
+
+          {/* Secondary KPI Strip */}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              label="Gross / Net Margin"
+              value={`${formatPct(m.gross_profit_margin_pct)} / ${formatPct(m.net_profit_margin_pct)}`}
+              helperText={`COGS ${formatCompactInr(m.total_cogs)} • OpEx ${formatCompactInr(m.operating_expenses)}`}
+              icon={<Percent className="h-4 w-4" />}
+            />
+            <MetricCard
+              label="Total Discounts"
+              value={formatCompactInr(m.total_discount_amount)}
+              statusLabel={`Avg ${formatPct(m.average_discount_pct)}`}
+              statusVariant="neutral"
+              helperText={`Exact: ${formatInr(m.total_discount_amount)}`}
+            />
+            <MetricCard
+              label="Customer & SKU Breadth"
+              value={`${formatNumber(m.number_of_customers)} / ${formatNumber(m.number_of_products)}`}
+              helperText={`Unique customers / active SKUs across ${m.number_of_regions} regions`}
+              icon={<Users className="h-4 w-4" />}
+            />
+            <MetricCard
+              label="Net Profit / Order"
+              value={formatInr(m.net_profit_per_order)}
+              helperText={`Revenue/order ${formatInr(m.revenue_per_order)} • Shipping ${formatCompactInr(m.shipping_costs)}`}
+              icon={<Layers className="h-4 w-4" />}
+              accentTone="lime"
+            />
+          </section>
+
+          {/* Main Charts Section */}
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-7 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <SectionHeading>Revenue &amp; Net Profit Trajectory</SectionHeading>
+                <div className="w-40">
+                  <Select
+                    aria-label="Trend granularity"
+                    value={granularity}
+                    onChange={(e) =>
+                      setGranularity(e.target.value as TrendGranularity)
+                    }
+                    options={[
+                      { value: "daily", label: "Daily" },
+                      { value: "weekly", label: "Weekly" },
+                      { value: "monthly", label: "Monthly" },
+                      { value: "quarterly", label: "Quarterly" },
+                    ]}
+                  />
+                </div>
+              </div>
+              <EditorialAreaChart
+                title="Revenue vs. Net Profit Over Time"
+                subtitle={`${granularity.charAt(0).toUpperCase() + granularity.slice(1)} aggregation from order_date`}
+                data={trendChartData}
+                xKey="period"
+                unitLabel="₹"
+                loading={loading}
+                series={[
+                  {
+                    dataKey: "revenue",
+                    label: "Revenue (INR)",
+                    color: colors.chart.primary,
+                  },
+                  {
+                    dataKey: "net_profit",
+                    label: "Net Profit (INR)",
+                    color: colors.chart.tertiary,
+                  },
+                ]}
+                footer={
+                  data.period_comparison.methodology
+                    ? data.period_comparison.methodology
+                    : undefined
+                }
+              />
             </div>
-            <Badge variant={sampleSummary?.is_valid ? "success" : "neutral"} dot>
-              {sampleSummary?.is_valid ? "Validated Read-Only" : "Checking"}
-            </Badge>
-          </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <MetricDisplay
-              label="Unique Orders"
-              value={
-                sampleSummary?.available
-                  ? sampleSummary.unique_orders.toLocaleString()
-                  : "—"
+            <div className="lg:col-span-5 space-y-3">
+              <SectionHeading>Category Contribution</SectionHeading>
+              <EditorialBarChart
+                title="Revenue & Net Profit by Category"
+                subtitle="Sorted by total revenue contribution"
+                data={categoryChartData}
+                xKey="category"
+                unitLabel="₹"
+                loading={loading}
+                series={[
+                  {
+                    dataKey: "revenue",
+                    label: "Revenue (INR)",
+                    color: colors.chart.primary,
+                  },
+                  {
+                    dataKey: "net_profit",
+                    label: "Net Profit (INR)",
+                    color: colors.chart.secondary,
+                  },
+                ]}
+              />
+            </div>
+          </section>
+
+          {/* Regional Breakdown + Top Products */}
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <EditorialBarChart
+                title="Regional Performance"
+                subtitle="Revenue & net profit across active regions"
+                data={regionChartData}
+                xKey="region"
+                unitLabel="₹"
+                loading={loading}
+                series={[
+                  {
+                    dataKey: "revenue",
+                    label: "Revenue (INR)",
+                    color: colors.chart.primary,
+                  },
+                  {
+                    dataKey: "net_profit",
+                    label: "Net Profit (INR)",
+                    color: colors.chart.quaternary,
+                  },
+                ]}
+              />
+            </div>
+
+            <div className="lg:col-span-7 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <SectionHeading>Top 5 Products by Revenue</SectionHeading>
+                <Link
+                  href="/sales"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
+                >
+                  Full Product Matrix <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+              <DataTable
+                columns={topProductColumns}
+                rows={data.top_products}
+                rowKey={(row) => row.product_id}
+                emptyMessage="No products found in the filtered scope."
+              />
+            </div>
+          </section>
+
+          {/* Deterministic Business Insights */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <OverlineLabel>Rule-Based Intelligence</OverlineLabel>
+                <SectionHeading className="mt-0.5">
+                  Deterministic Business Insights
+                </SectionHeading>
+                <SupportingText>
+                  Generated strictly from Python/Pandas thresholds (no generative LLM inference).
+                </SupportingText>
+              </div>
+              <Badge variant="neutral">{data.insights.length} Insight(s)</Badge>
+            </div>
+
+            {data.insights.length === 0 ? (
+              <Card className="p-5">
+                <SupportingText>
+                  No insight thresholds were triggered in the current filtered slice.
+                </SupportingText>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {data.insights.map((ins) => (
+                  <InsightCard
+                    key={ins.id}
+                    title={ins.title}
+                    summary={`${ins.summary} Next check: ${ins.recommendation}`}
+                    category={ins.category.replace(/_/g, " ")}
+                    severity={mapInsightSeverity(ins.severity)}
+                    sourceLabel={`${ins.metric_label}: ${ins.metric_value}`}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : null}
+
+      {/* Active Dataset Health Strip */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-md border border-border-default bg-surface-elevated p-4 flex flex-col justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <OverlineLabel>Active Dataset Connection</OverlineLabel>
+            <DatasetStatusIndicator
+              backendReachable={backendReachable}
+              available={Boolean(sampleSummary?.available || activeDataset)}
+              registeredInDb={Boolean(activeDataset)}
+              filename={
+                activeDataset?.original_filename ??
+                sampleSummary?.original_filename
               }
-            />
-            <MetricDisplay
-              label="Customers"
-              value={
-                sampleSummary?.available
-                  ? String(sampleSummary.unique_customers)
-                  : "—"
-              }
-            />
-            <MetricDisplay
-              label="Products"
-              value={
-                sampleSummary?.available
-                  ? String(sampleSummary.unique_products)
-                  : "—"
-              }
-            />
-            <MetricDisplay
-              label="Employees"
-              value={
-                sampleSummary?.available
-                  ? String(sampleSummary.unique_employees)
-                  : "—"
-              }
+              rowCount={activeDataset?.row_count ?? sampleSummary?.row_count}
             />
           </div>
-        </Card>
-
+          <SupportingText>
+            Switch or upload datasets anytime in Data Management; every analytics view automatically recalculates from the active source.
+          </SupportingText>
+        </div>
         <DataQualityIndicator summary={sampleSummary} />
-      </section>
-
-      {/* Performance Charts */}
-      <section className="space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <SectionHeading>Sales &amp; Category Trends</SectionHeading>
-            <SupportingText>
-              Toggle between the live disconnected state and a design-only layout
-              preview.
-            </SupportingText>
-          </div>
-          <div className="inline-flex rounded-md border border-border-default bg-surface-secondary p-1">
-            <button
-              type="button"
-              onClick={() => setChartMode("empty")}
-              className={`rounded px-3 py-1 font-heading text-xs font-semibold transition-colors ${
-                !isLayoutPreview
-                  ? "bg-ink text-canvas"
-                  : "text-text-secondary hover:text-ink"
-              }`}
-            >
-              Honest Empty State
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMode("layout-preview")}
-              className={`rounded px-3 py-1 font-heading text-xs font-semibold transition-colors ${
-                isLayoutPreview
-                  ? "bg-ink text-canvas"
-                  : "text-text-secondary hover:text-ink"
-              }`}
-            >
-              Layout Preview (Placeholder)
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-7">
-            <EditorialAreaChart
-              title="Sales & Revenue Trajectory"
-              subtitle={
-                isLayoutPreview
-                  ? "Design-only placeholder curve — not real dataset sales"
-                  : "Awaiting Phase 5 daily/monthly aggregation"
-              }
-              data={isLayoutPreview ? DESIGN_PREVIEW_TREND_DATA : []}
-              xKey="period"
-              designPreviewOnly={isLayoutPreview}
-              unitLabel="idx"
-              series={[
-                {
-                  dataKey: "baseline",
-                  label: "Placeholder Series A",
-                  color: colors.chart.primary,
-                },
-                {
-                  dataKey: "target",
-                  label: "Placeholder Reference",
-                  color: colors.chart.secondary,
-                  dashed: true,
-                },
-              ]}
-            />
-          </div>
-
-          <div className="min-w-0 lg:col-span-5">
-            <EditorialBarChart
-              title="Category Performance"
-              subtitle={
-                isLayoutPreview
-                  ? "Design-only category index — not real sales"
-                  : "Awaiting Phase 5 category revenue breakdown"
-              }
-              data={isLayoutPreview ? DESIGN_PREVIEW_CATEGORY_DATA : []}
-              xKey="category"
-              designPreviewOnly={isLayoutPreview}
-              unitLabel="idx"
-              series={[
-                {
-                  dataKey: "indexValue",
-                  label: "Placeholder Index",
-                  color: colors.chart.tertiary,
-                },
-              ]}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Key Insights & Module Shortcuts */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <SectionHeading>Business Insights &amp; Workspaces</SectionHeading>
-            <SupportingText>
-              Navigate directly to specialized analytical and decision-intelligence
-              views.
-            </SupportingText>
-          </div>
-          <Badge variant="informational">Phase 3 Multi-Route Shell</Badge>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <InsightCard
-            category="Sales & Revenue"
-            severity="high"
-            title="Analytics not connected yet"
-            summary="Explore product, category, regional, and channel breakdown shells prepared for Phase 5 aggregation."
-            sourceLabel="Route: /sales"
-            action={
-              <Link
-                href="/sales"
-                className="font-heading text-xs font-semibold text-ink underline underline-offset-4"
-              >
-                Open Sales Analytics →
-              </Link>
-            }
-          />
-          <InsightCard
-            category="Profit & Finance"
-            severity="medium"
-            title="Analytics not connected yet"
-            summary="Inspect the P&L structure (Revenue, COGS, Gross Profit, OpEx, Net Profit, Discounts) awaiting calculation."
-            sourceLabel="Route: /finance"
-            action={
-              <Link
-                href="/finance"
-                className="font-heading text-xs font-semibold text-ink underline underline-offset-4"
-              >
-                Open Profit &amp; Finance →
-              </Link>
-            }
-          />
-          <InsightCard
-            category="AI Business Assistant"
-            severity="info"
-            title="Groq agents not connected yet"
-            summary="Preview the citation-ready assistant workspace connected to live backend Groq configuration status."
-            sourceLabel="Route: /assistant"
-            action={
-              <Link
-                href="/assistant"
-                className="inline-flex items-center gap-1 font-heading text-xs font-semibold text-ink underline-offset-4"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Open Assistant →</span>
-              </Link>
-            }
-          />
-        </div>
       </section>
     </div>
   );

@@ -892,3 +892,33 @@ simulator.setParameters({ price_change_pct: 5 });
 | `POST /api/datasets/{dataset_id}/validate` | Structural, quality, and retail consistency report | `200`, `404` |
 | `POST /api/datasets/{dataset_id}/activate` | Transactional active dataset switch | `200`, `404`, `409` |
 | `DELETE /api/datasets/{dataset_id}` | Safe dataset deletion (preserves sample CSV on disk) | `200`, `404`, `500` |
+
+
+---
+
+## Phase 5 Implemented Business Analytics Endpoints (`/api/analytics`)
+
+All 20 analytics endpoints read exclusively from the active SQLite-registered dataset via `ActiveDatasetService`, return `404` when no active dataset is set, return `422` for invalid filter values/dates or missing required columns, and support shared query parameters (`start_date`, `end_date`, `region`, `city`, `category`, `product`, `sales_channel`, `customer_segment`, `payment_method`, `marketing_campaign`).
+
+| Method & Path | Purpose | Query Extras | Status Codes |
+|---|---|---|---|
+| `GET /api/analytics/filters` | Active dataset date bounds and valid filter options | — | `200`, `404`, `422` |
+| `GET /api/analytics/overview` | Executive KPIs, period delta, trends, mixes, top products, insights | `granularity` | `200`, `404`, `422` |
+| `GET /api/analytics/sales/summary` | High-level sales KPIs | filters | `200`, `404`, `422` |
+| `GET /api/analytics/sales/trends` | Time-series sales trends | `granularity` | `200`, `404`, `422` |
+| `GET /api/analytics/sales/products` | Product rankings | `sort_by`, `limit` | `200`, `404`, `422` |
+| `GET /api/analytics/sales/categories` | Category sales & margins | filters | `200`, `404`, `422` |
+| `GET /api/analytics/sales/regions` | Region & city breakdown (`missing_city_records`) | filters | `200`, `404`, `422` |
+| `GET /api/analytics/sales/channels` | Sales channel mix | filters | `200`, `404`, `422` |
+| `GET /api/analytics/sales/payments` | Payment method share | filters | `200`, `404`, `422` |
+| `GET /api/analytics/finance/summary` | Financial P&L KPIs & category/region profits | filters | `200`, `404`, `422` |
+| `GET /api/analytics/finance/trends` | Financial revenue/cost/profit trends | `granularity` | `200`, `404`, `422` |
+| `GET /api/analytics/finance/expenses` | Cost component structure (COGS, Shipping, OpEx) | filters | `200`, `404`, `422` |
+| `GET /api/analytics/finance/discounts` | Discount totals, gross sales before discount, threshold buckets | `threshold_pct` | `200`, `404`, `422` |
+| `GET /api/analytics/customers/summary` | Customer count, repeat rate, reference date | filters | `200`, `404`, `422` |
+| `GET /api/analytics/customers/segments` | Customer segment metrics | filters | `200`, `404`, `422` |
+| `GET /api/analytics/customers/top` | Top customer accounts ranked by revenue | `limit` | `200`, `404`, `422` |
+| `GET /api/analytics/inventory/summary` | Latest-order stock snapshots & tie metadata | filters | `200`, `404`, `422` |
+| `GET /api/analytics/inventory/reorder-alerts` | Snapshot-based reorder watchlist alerts | `include_near_reorder` | `200`, `404`, `422` |
+| `GET /api/analytics/operations/summary` | Per-employee fulfillment & recorded hours summary | filters | `200`, `404`, `422` |
+| `GET /api/analytics/insights` | Rule-based deterministic business insights | filters | `200`, `404`, `422` |

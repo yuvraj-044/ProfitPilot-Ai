@@ -563,3 +563,18 @@ NEXT_PUBLIC_APP_NAME=ProfitPilot AI
 | 008 | Vercel + Render deployment | Accepted |
 
 *Full ADRs maintained in `architecture/adrs/` (future).*
+
+
+---
+
+## Phase 5 Implemented Analytics Architecture
+
+- **Analytics Pipeline (`backend/app/analytics/`)**:
+  - `ActiveDatasetService.load_active_dataset(db)` retrieves the single active SQLite-registered dataset without independent disk scanning.
+  - `preparation.py` copies raw DataFrames, checks required columns (`MissingRequiredColumnsError`), parses `order_date` and numeric columns without silent zero-imputation, and preserves literal `"None"` in `marketing_campaign`.
+  - `filters.py` validates filter bounds/domains against active dataset values (`InvalidFilterError`) and reports explicit exclusions.
+  - Domain calculators (`metrics.py`, `sales.py`, `finance.py`, `products.py`, `regions.py`, `customers.py`, `inventory.py`, `operations.py`, `insights.py`) execute pure Python/Pandas/NumPy math and return JSON-safe primitives (`formatting.py`).
+  - `engine.py` (`BusinessAnalyticsEngine`) wraps all responses in a consistent envelope (`dataset_id`, `dataset_name`, `generated_at`, `applied_filters`, `filtered_row_count`, `source_row_count`, `warnings`, `methodology`).
+- **Frontend Analytics Layer**:
+  - Shared `AnalyticsFilterProvider` (`frontend/hooks/useAnalyticsFilters.tsx`) synchronizes filter selections across views and resets automatically when the active dataset changes.
+  - Typed methods in `frontend/lib/api.ts` and `frontend/types/api.ts` connect all 5 dashboard views directly to FastAPI `/api/analytics/*` routes.

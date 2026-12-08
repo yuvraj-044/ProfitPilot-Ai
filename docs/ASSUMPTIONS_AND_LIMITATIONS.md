@@ -212,3 +212,13 @@ This document captures explicit assumptions, known limitations, and open decisio
 - **Local Filesystem Storage**: Uploaded CSV files are persisted under `backend/storage/uploads/` using server-generated UUID filenames (`<uuid>.csv`). In multi-instance or ephemeral container deployments (e.g., Render without a persistent disk), local upload files would not survive container restarts unless backed by a persistent volume or object storage (S3/GCS) in a future phase.
 - **CSV Only**: Phase 4 ingestion accepts `.csv` files up to `MAX_UPLOAD_SIZE_MB` (default `25` MB); Excel (`.xlsx`/`.xls`) parsing is deferred to a later enhancement.
 - **Retail Formula Validation Scope**: Formula consistency checks (`Revenue`, `COGS`, `Gross Profit`, `Net Profit`) execute automatically only when all 29 retail columns are present; generic CSVs receive structural, type-inference, missing-value, duplicate-row, and heuristic range/date checks.
+
+
+---
+
+## Phase 5 Analytics Scope & Assumptions
+
+- **Deterministic Calculations Only**: Phase 5 uses pure Python, Pandas, and NumPy. ML forecasting, predictive churn scoring, and Groq LLM reasoning are deferred to Phase 6+.
+- **Discount Observations**: Discount bucket comparisons (`No Discount`, `Low/Standard`, `High Discount >= threshold_pct`) summarize historical associations and do not imply causal price elasticity.
+- **Customer Recency Baseline**: `days_since_last_order` is calculated relative to the latest `order_date` (`reference_date`) in the active dataset slice rather than wall-clock today, keeping historical demo datasets meaningful.
+- **Inventory & Operations Disclaimers**: Stock indicators are point-in-time order snapshots broken deterministically on same-date ties (`same_date_tie_products` surfaced in warnings). Turnover, DOH, stockout dates, and monthly target attainment are intentionally omitted.

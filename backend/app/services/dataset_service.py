@@ -23,7 +23,6 @@ from app.schemas.dataset import (
     DatasetValidationReportResponse,
     DatasetValidationSummary,
     DateRangeSummary,
-    MissingValuesSummary,
     NumericValidationSummary,
     PaginatedDatasetResponse,
     SampleDatasetLoadResponse,
@@ -37,6 +36,7 @@ from app.services.validation_service import (
     RETAIL_NUMERIC_RULES,
     RETAIL_REQUIRED_COLUMNS,
     ValidationService,
+    compute_missing_summary,
 )
 
 SAMPLE_DATASET_NAME = "ProfitPilot Retail Business Sample (INR)"
@@ -171,18 +171,7 @@ class DatasetService:
 
         columns = [str(c) for c in df.columns]
         missing_required = [col for col in RETAIL_REQUIRED_COLUMNS if col not in columns]
-
-        columns_with_missing: dict[str, int] = {}
-        total_missing = 0
-        for col in df.columns:
-            miss = int((df[col].astype(str).str.strip() == "").sum())
-            if miss > 0:
-                columns_with_missing[str(col)] = miss
-                total_missing += miss
-        missing_values = MissingValuesSummary(
-            total_missing_cells=total_missing,
-            columns_with_missing=columns_with_missing,
-        )
+        missing_values = compute_missing_summary(df)
 
         validated_columns: list[str] = []
         invalid_numeric_values: dict[str, int] = {}
@@ -252,7 +241,7 @@ class DatasetService:
             available=True,
             dataset_name=SAMPLE_DATASET_NAME,
             original_filename=csv_path.name,
-            file_path=str(csv_path),
+            file_path=f"sample_data/{csv_path.name}",
             currency="INR",
             row_count=len(df),
             column_count=len(columns),
@@ -597,6 +586,10 @@ class DatasetService:
     ) -> DatasetActivationResponse:
         """Switch active dataset atomically inside a database transaction."""
         target = self._get_dataset_or_raise(db, dataset_id)
+        if target.validation_status == "failed" or target.row_count == 0:
+            raise DatasetValidationError(
+                f"Cannot activate '{target.name}': dataset failed structural validation."
+            )
         csv_path = Path(target.file_path)
         if not csv_path.is_file():
             raise DatasetNotFoundError(
