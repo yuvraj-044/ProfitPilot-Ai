@@ -19,12 +19,14 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Databases
+# Databases & local uploads
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
+backend/storage/
+storage/
 
 # Node / Next.js
 node_modules/

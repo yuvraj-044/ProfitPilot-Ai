@@ -190,3 +190,25 @@ This document captures explicit assumptions, known limitations, and open decisio
 | — | (None yet — MVP not started) | — | — | — |
 
 *Decisions will be added here as they are resolved during development.*
+
+
+---
+
+## Phase 4 Storage & Ingestion Limitations
+
+- **Local Filesystem Storage**: Uploaded CSVs are stored in local backend disk (`UPLOAD_DIR`, default `backend/storage/uploads`) using UUID4 filenames. Multi-instance cloud deployments will require shared object storage (e.g., S3/GCS) in a future phase.
+- **CSV-Only Intake**: Phase 4 accepts validated `.csv` files up to `MAX_UPLOAD_SIZE_MB` (default `25` MB); Excel `.xlsx`/`.xls` parsing and multi-file relational fusion are deferred.
+- **Sample Retail Limitations**:
+  - `stock_on_hand_at_order` is an illustrative snapshot at order time, not full inventory movement history.
+  - `employee_hours_for_order` reflects simulated allocations.
+  - `employee_monthly_sales_target_inr` is recorded per transaction and must not be summed across orders as a monthly employee quota.
+  - Missing values (`city`, `marketing_campaign`, `employee_hours_for_order`) are preserved and reported visibly rather than imputed as zero; literal `"None"` in `marketing_campaign` is preserved as a valid category.
+
+
+---
+
+## Phase 4 Local Storage & Ingestion Limitations
+
+- **Local Filesystem Storage**: Uploaded CSV files are persisted under `backend/storage/uploads/` using server-generated UUID filenames (`<uuid>.csv`). In multi-instance or ephemeral container deployments (e.g., Render without a persistent disk), local upload files would not survive container restarts unless backed by a persistent volume or object storage (S3/GCS) in a future phase.
+- **CSV Only**: Phase 4 ingestion accepts `.csv` files up to `MAX_UPLOAD_SIZE_MB` (default `25` MB); Excel (`.xlsx`/`.xls`) parsing is deferred to a later enhancement.
+- **Retail Formula Validation Scope**: Formula consistency checks (`Revenue`, `COGS`, `Gross Profit`, `Net Profit`) execute automatically only when all 29 retail columns are present; generic CSVs receive structural, type-inference, missing-value, duplicate-row, and heuristic range/date checks.

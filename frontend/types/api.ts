@@ -18,6 +18,8 @@ export interface DatabaseStatus {
 export interface DatasetAvailabilityStatus {
   available: boolean;
   registered_in_db: boolean;
+  active_dataset_id: number | null;
+  active_dataset_name: string | null;
   path: string;
   detail: string;
 }
@@ -54,10 +56,12 @@ export interface MissingValuesSummary {
 
 export interface NumericValidationSummary {
   validated_columns: string[];
-  invalid_numeric_values: Record<string, number>;
-  range_violations: Record<string, number>;
+  invalid_numeric_values: dictLike;
+  range_violations: dictLike;
   is_valid: boolean;
 }
+
+type dictLike = Record<string, number>;
 
 export interface DatasetValidationSummary {
   available: boolean;
@@ -87,34 +91,158 @@ export interface DatasetValidationSummary {
   error: string | null;
 }
 
-export interface DatasetMetadata {
+export interface Dataset {
   id: number;
   name: string;
+  dataset_name: string;
   original_filename: string;
+  stored_filename: string;
+  file_size: number;
   file_type: string;
+  file_format: string;
   row_count: number;
   column_count: number;
   upload_date: string;
+  upload_timestamp: string;
+  last_updated_timestamp: string;
   status: string;
+  validation_status: "pending" | "passed" | "passed_with_warnings" | "failed" | string;
+  dataset_type: "retail_transactions" | "generic_csv" | string;
+  is_active: boolean;
   is_sample_dataset: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface PaginatedDatasetResponse {
+  items: Dataset[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface DatasetPreview {
+  dataset_id: number | null;
+  dataset_name: string;
+  total_rows: number;
+  returned_rows: number;
+  limit: number;
+  offset: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  columns: string[];
+  missing_counts_in_slice: Record<string, number>;
+  records: Record<string, string | number | null>[];
+}
+
+export type DatasetPreviewResponse = DatasetPreview;
+
+export interface ColumnProfile {
+  column_name: string;
+  inferred_type: "integer" | "float" | "boolean" | "date" | "string" | "empty";
+  non_null_count: number;
+  missing_count: number;
+  missing_pct: number;
+  unique_count: number;
+  sample_values: string[];
+}
+
+export interface DatasetQualitySummary {
+  total_cells: number;
+  total_missing_cells: number;
+  completeness_pct: number;
+  empty_row_count: number;
+  empty_column_count: number;
+  duplicate_column_names: string[];
+  empty_column_names_count: number;
+}
+
+export interface DatasetProfile {
+  dataset_id: number;
+  dataset_name: string;
+  dataset_type: string;
+  row_count: number;
+  column_count: number;
+  columns: ColumnProfile[];
+  missing_value_summary: MissingValuesSummary;
+  duplicate_row_count: number;
+  quality_summary: DatasetQualitySummary;
+}
+
+export interface ValidationIssue {
+  code: string;
+  severity: "error" | "warning";
+  column: string | null;
+  message: string;
+  affected_count: number | null;
+}
+
+export interface RetailIntegritySummary {
+  schema_matched: boolean;
+  order_id_duplicates: number;
+  invalid_order_dates: number;
+  marketing_campaign_none_preserved: boolean;
+  marketing_campaign_none_count: number;
+  total_revenue_inr: number;
+  total_cogs_inr: number;
+  total_gross_profit_inr: number;
+  total_shipping_cost_inr: number;
+  total_operating_expense_inr: number;
+  total_net_profit_inr: number;
+  total_discount_amount_inr: number;
+  formula_mismatches: Record<string, number>;
+  data_limitations: string[];
+}
+
+export interface DatasetValidationReport {
+  dataset_id: number;
+  dataset_name: string;
+  dataset_type: string;
+  validation_status: "passed" | "passed_with_warnings" | "failed";
+  errors: ValidationIssue[];
+  warnings: ValidationIssue[];
+  checks_passed: number;
+  checks_failed: number;
+  total_checks: number;
+  detailed_results: {
+    row_count?: number;
+    column_count?: number;
+    duplicate_row_count?: number;
+    missing_value_summary?: MissingValuesSummary;
+    quality_summary?: DatasetQualitySummary;
+    retail_integrity?: RetailIntegritySummary;
+  };
+}
+
+export interface DatasetUploadResponse {
+  success: boolean;
+  message: string;
+  dataset_id: number;
+  dataset: Dataset;
+  validation_report: DatasetValidationReport;
 }
 
 export interface SampleDatasetLoadResponse {
   success: boolean;
   created: boolean;
   message: string;
-  dataset: DatasetMetadata;
+  dataset: Dataset;
   validation_summary: DatasetValidationSummary;
 }
 
-export interface DatasetPreviewResponse {
-  dataset_name: string;
-  total_rows: number;
-  returned_rows: number;
-  limit: number;
-  offset: number;
-  columns: string[];
-  records: Record<string, string | number | null>[];
+export interface DatasetActivationResponse {
+  success: boolean;
+  message: string;
+  active_dataset: Dataset;
+  previous_active_dataset_id: number | null;
+}
+
+export interface DatasetDeleteResponse {
+  success: boolean;
+  message: string;
+  deleted_dataset_id: number;
+  was_active: boolean;
+  file_deleted: boolean;
 }

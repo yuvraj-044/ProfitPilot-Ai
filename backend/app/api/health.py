@@ -1,5 +1,7 @@
 """Health and provider configuration status endpoints."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -14,7 +16,7 @@ from app.schemas.health import (
     GroqConfigStatus,
     HealthResponse,
 )
-from app.services.dataset_service import DatasetService
+from app.services.dataset_service import DatasetNotFoundError, DatasetService
 
 router = APIRouter(prefix="/api/health", tags=["Health"])
 
@@ -32,6 +34,17 @@ def get_health(
     dataset_available = dataset_service.is_sample_file_available()
     registered_in_db = dataset_service.is_sample_registered(db) if db_ok else False
 
+    active_dataset_id: int | None = None
+    active_dataset_name: str | None = None
+    if db_ok:
+        try:
+            active = dataset_service.get_active_dataset(db)
+            active_dataset_id = active.id
+            active_dataset_name = active.dataset_name
+        except DatasetNotFoundError:
+            active_dataset_id = None
+            active_dataset_name = None
+
     if dataset_available:
         dataset_detail = (
             "Sample dataset CSV available and registered in database."
@@ -44,7 +57,7 @@ def get_health(
         )
 
     groq_status = groq_client.get_config_status()
-    overall_status = "ok" if db_ok else "degraded"
+    overall_status: Literal["ok", "degraded"] = "ok" if db_ok else "degraded"
 
     return HealthResponse(
         status=overall_status,
@@ -63,7 +76,9 @@ def get_health(
         dataset=DatasetAvailabilityStatus(
             available=dataset_available,
             registered_in_db=registered_in_db,
-            path=str(dataset_service.sample_csv_path),
+            active_dataset_id=active_dataset_id,
+            active_dataset_name=active_dataset_name,
+            path=dataset_service.sample_csv_path.name,
             detail=dataset_detail,
         ),
         groq=groq_status,

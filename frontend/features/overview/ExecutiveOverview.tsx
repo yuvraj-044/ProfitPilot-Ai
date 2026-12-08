@@ -62,6 +62,7 @@ export function ExecutiveOverview() {
     backendReachable,
     error,
     actionMessage,
+    activeDataset,
     sampleSummary,
     refresh,
     registerSampleDataset,
@@ -121,10 +122,17 @@ export function ExecutiveOverview() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
           <DatasetStatusIndicator
             backendReachable={backendReachable}
-            available={Boolean(sampleSummary?.available)}
-            registeredInDb={Boolean(sampleSummary?.registered_in_db)}
-            filename={sampleSummary?.original_filename}
-            rowCount={sampleSummary?.row_count}
+            available={
+              Boolean(activeDataset) || Boolean(sampleSummary?.available)
+            }
+            registeredInDb={
+              Boolean(activeDataset) || Boolean(sampleSummary?.registered_in_db)
+            }
+            filename={
+              activeDataset?.original_filename ??
+              sampleSummary?.original_filename
+            }
+            rowCount={activeDataset?.row_count ?? sampleSummary?.row_count}
           />
           <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
             <span className="font-mono">

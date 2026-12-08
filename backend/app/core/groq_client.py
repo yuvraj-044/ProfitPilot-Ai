@@ -4,7 +4,7 @@ Uses the official Groq Python SDK exclusively. Never exposes or logs API keys.
 """
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from groq import (
     APIConnectionError,
@@ -77,8 +77,7 @@ def normalize_groq_sdk_base_url(configured_base_url: str) -> str:
     passing it to AsyncGroq to avoid double `/openai/v1/openai/v1` request paths.
     """
     cleaned = configured_base_url.strip().rstrip("/")
-    if cleaned.endswith("/openai/v1"):
-        cleaned = cleaned[: -len("/openai/v1")]
+    cleaned = cleaned.removesuffix("/openai/v1")
     return cleaned or "https://api.groq.com"
 
 
@@ -115,6 +114,7 @@ class GroqClient:
         api_key_present = bool(self._api_key)
         model_configured = bool(self._model)
 
+        status: Literal["configured", "partially_configured", "unconfigured"]
         if api_key_present and model_configured:
             status = "configured"
             configured = True

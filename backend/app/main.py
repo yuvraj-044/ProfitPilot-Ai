@@ -1,7 +1,7 @@
 """FastAPI application entry point for ProfitPilot AI."""
 
-from contextlib import asynccontextmanager
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError

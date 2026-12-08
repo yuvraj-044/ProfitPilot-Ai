@@ -849,3 +849,46 @@ const simulator = api.simulator.createRealtime();
 simulator.on('update', (result) => updateCharts(result));
 simulator.setParameters({ price_change_pct: 5 });
 ```
+
+
+---
+
+## Phase 4 Implemented Dataset Management Endpoints (`/api/datasets`)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/health` | Application, backend, SQLite, sample/active dataset, and non-secret Groq status |
+| `GET` | `/api/health/groq` | Groq provider configuration status (no LLM requests) |
+| `GET` | `/api/datasets/sample` | Sample dataset availability and structural summary |
+| `GET` | `/api/datasets/sample/preview` | Bounded sample preview (`limit` 1..50, `offset` >= 0) |
+| `POST` | `/api/datasets/sample/load` | Idempotent sample dataset registration in SQLite |
+| `POST` | `/api/datasets/upload` | Secure multipart CSV upload (`MAX_UPLOAD_SIZE_MB=25`), UUID storage, profiling & validation |
+| `GET` | `/api/datasets` | Paginated dataset list (`page`, `page_size`) |
+| `GET` | `/api/datasets/active` | Current active dataset metadata (`404` when none selected) |
+| `GET` | `/api/datasets/{dataset_id}` | Metadata for a single dataset (`file_path` never exposed) |
+| `GET` | `/api/datasets/{dataset_id}/preview` | Bounded paginated records (`page`, `page_size` 1..50) |
+| `GET` | `/api/datasets/{dataset_id}/profile` | Column types, missing counts/%, unique counts, sample values, duplicates |
+| `POST` | `/api/datasets/{dataset_id}/validate` | Re-runs validation and returns structured `errors`, `warnings`, and `detailed_results` |
+| `POST` | `/api/datasets/{dataset_id}/activate` | Atomically switches the active dataset |
+| `DELETE` | `/api/datasets/{dataset_id}` | Safely deletes uploaded CSV file + DB record (preserves bundled sample CSV on disk) |
+
+
+---
+
+## Phase 4 Implemented Dataset Management Endpoints (`/api/datasets`)
+
+| Method & Path | Purpose | Status Codes |
+|---|---|---|
+| `GET /api/health` | Application, DB, sample/active dataset, and Groq config status | `200` |
+| `GET /api/datasets/sample` | Sample CSV availability and validation summary | `200` |
+| `GET /api/datasets/sample/preview` | Bounded sample CSV preview (`limit` 1..50, `offset` >= 0) | `200`, `404` |
+| `POST /api/datasets/sample/load` | Idempotent sample dataset registration | `200`, `404`, `422` |
+| `POST /api/datasets/upload` | Multipart CSV upload (`file`, optional `dataset_name`, `activate`) | `201`, `400`, `413`, `500` |
+| `GET /api/datasets` | Paginated dataset metadata list (`page`, `page_size`) | `200` |
+| `GET /api/datasets/active` | Active dataset metadata | `200`, `404` |
+| `GET /api/datasets/{dataset_id}` | Single dataset metadata | `200`, `404`, `422` |
+| `GET /api/datasets/{dataset_id}/preview` | Bounded row preview (`page`, `page_size`) | `200`, `404`, `422` |
+| `GET /api/datasets/{dataset_id}/profile` | Column profiling, missing summary, duplicate count | `200`, `404`, `422` |
+| `POST /api/datasets/{dataset_id}/validate` | Structural, quality, and retail consistency report | `200`, `404` |
+| `POST /api/datasets/{dataset_id}/activate` | Transactional active dataset switch | `200`, `404`, `409` |
+| `DELETE /api/datasets/{dataset_id}` | Safe dataset deletion (preserves sample CSV on disk) | `200`, `404`, `500` |

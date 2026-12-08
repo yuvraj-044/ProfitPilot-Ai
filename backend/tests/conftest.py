@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for isolated DB and FastAPI test client."""
+"""Shared pytest fixtures for isolated DB, temp upload storage, and FastAPI test client."""
 
 from collections.abc import Generator
 from pathlib import Path
@@ -9,14 +9,15 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import REPO_ROOT, Settings
-from app.core.database import Base, get_db
+from app.core.database import get_db, init_db
 from app.main import create_app
 
 
 @pytest.fixture()
 def test_settings(tmp_path: Path) -> Settings:
-    """Return isolated test settings pointing to temporary SQLite DB and real sample CSV."""
+    """Return isolated test settings pointing to temp SQLite DB, upload dir, and sample CSV."""
     db_file = tmp_path / "test_profitpilot.db"
+    upload_dir = tmp_path / "uploads"
     return Settings(
         APP_NAME="ProfitPilot AI",
         APP_ENV="test",
@@ -25,6 +26,8 @@ def test_settings(tmp_path: Path) -> Settings:
         GROQ_MODEL="",
         GROQ_BASE_URL="https://api.groq.com/openai/v1",
         SAMPLE_DATASET_PATH=REPO_ROOT / "sample_data" / "profitpilot_retail_business.csv",
+        UPLOAD_DIR=upload_dir,
+        MAX_UPLOAD_SIZE_MB=25,
     )
 
 
@@ -44,9 +47,7 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
         cursor.execute("PRAGMA foreign_keys=ON;")
         cursor.close()
 
-    import app.models.dataset  # noqa: F401
-
-    Base.metadata.create_all(bind=engine)
+    init_db(target_engine=engine)
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = TestingSessionLocal()
     try:
@@ -60,12 +61,13 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
 def client(
     db_session: Session, test_settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[TestClient, None, None]:
-    """Return a FastAPI TestClient wired to an isolated test DB and test settings."""
+    """Return a FastAPI TestClient wired to an isolated test DB and temp upload directory."""
     from app.api import datasets as datasets_api
     from app.api import health as health_api
     from app.core import config as config_mod
     from app.core import database as database_mod
     from app.core.groq_client import GroqClient
+    from app.services.dataset_service import DatasetService
 
     monkeypatch.setattr(config_mod, "get_settings", lambda: test_settings)
     monkeypatch.setattr(health_api, "get_settings", lambda: test_settings)
@@ -91,7 +93,7 @@ def client(
         settings=test_settings
     )
     app.dependency_overrides[datasets_api.get_dataset_service] = (
-        lambda: datasets_api.DatasetService(settings=test_settings)
+        lambda: DatasetService(settings=test_settings)
     )
 
     with TestClient(app) as test_client:

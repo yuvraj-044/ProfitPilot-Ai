@@ -11,7 +11,8 @@ import {
 
 import { apiClient, ApiClientError } from "@/lib/api";
 import type {
-  DatasetPreviewResponse,
+  Dataset,
+  DatasetPreview,
   DatasetValidationSummary,
   HealthResponse,
   SampleDatasetLoadResponse,
@@ -24,8 +25,9 @@ export interface SystemStatusState {
   error: string | null;
   actionMessage: string | null;
   health: HealthResponse | null;
+  activeDataset: Dataset | null;
   sampleSummary: DatasetValidationSummary | null;
-  preview: DatasetPreviewResponse | null;
+  preview: DatasetPreview | null;
   refresh: () => Promise<void>;
   registerSampleDataset: () => Promise<SampleDatasetLoadResponse | null>;
   loadPreviewPage: (limit?: number, offset?: number) => Promise<void>;
@@ -40,9 +42,10 @@ export function SystemStatusProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [activeDataset, setActiveDataset] = useState<Dataset | null>(null);
   const [sampleSummary, setSampleSummary] =
     useState<DatasetValidationSummary | null>(null);
-  const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
+  const [preview, setPreview] = useState<DatasetPreview | null>(null);
 
   const loadPreviewPage = useCallback(async (limit = 10, offset = 0) => {
     try {
@@ -65,6 +68,13 @@ export function SystemStatusProvider({ children }: { children: ReactNode }) {
       setSampleSummary(summaryRes);
       setBackendReachable(true);
 
+      try {
+        const activeRes = await apiClient.getActiveDataset();
+        setActiveDataset(activeRes);
+      } catch {
+        setActiveDataset(null);
+      }
+
       if (summaryRes.available) {
         await loadPreviewPage(10, 0);
       } else {
@@ -73,6 +83,7 @@ export function SystemStatusProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       setBackendReachable(false);
       setHealth(null);
+      setActiveDataset(null);
       setSampleSummary(null);
       setPreview(null);
       if (err instanceof ApiClientError) {
@@ -97,6 +108,12 @@ export function SystemStatusProvider({ children }: { children: ReactNode }) {
       setSampleSummary(res.validation_summary);
       const updatedHealth = await apiClient.checkHealth();
       setHealth(updatedHealth);
+      try {
+        const activeRes = await apiClient.getActiveDataset();
+        setActiveDataset(activeRes);
+      } catch {
+        setActiveDataset(null);
+      }
       return res;
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -123,6 +140,7 @@ export function SystemStatusProvider({ children }: { children: ReactNode }) {
         error,
         actionMessage,
         health,
+        activeDataset,
         sampleSummary,
         preview,
         refresh,

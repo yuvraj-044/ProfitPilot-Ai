@@ -97,10 +97,16 @@ def test_dataset_model_persistence(db_session: Session) -> None:
     record = Dataset(
         name="Test Dataset",
         original_filename="test.csv",
+        stored_filename="uuid_test.csv",
+        file_path="/tmp/uuid_test.csv",
+        file_size=128,
         file_type="csv",
         row_count=10,
         column_count=5,
         status="ready",
+        validation_status="passed",
+        dataset_type="generic_csv",
+        is_active=True,
         is_sample_dataset=False,
     )
     db_session.add(record)
@@ -108,6 +114,9 @@ def test_dataset_model_persistence(db_session: Session) -> None:
     db_session.refresh(record)
 
     assert record.id is not None
+    assert record.dataset_name == "Test Dataset"
+    assert record.file_format == "csv"
     assert record.upload_date is not None
     assert record.created_at is not None
     assert record.status == "ready"
+    assert record.is_active is True

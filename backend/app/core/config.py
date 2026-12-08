@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -49,6 +50,32 @@ class Settings(BaseSettings):
         default=REPO_ROOT / "sample_data" / "profitpilot_retail_business.csv",
         alias="SAMPLE_DATASET_PATH",
     )
+    upload_dir: Path = Field(
+        default=BACKEND_DIR / "storage" / "uploads",
+        alias="UPLOAD_DIR",
+    )
+    max_upload_size_mb: int = Field(default=25, alias="MAX_UPLOAD_SIZE_MB")
+    max_upload_size_bytes_override: int | None = Field(
+        default=None, alias="MAX_UPLOAD_SIZE_BYTES"
+    )
+
+    @property
+    def resolved_upload_dir(self) -> Path:
+        """Return absolute path to the backend upload storage directory."""
+        path = Path(self.upload_dir)
+        if not path.is_absolute():
+            return (BACKEND_DIR / path).resolve()
+        return path.resolve()
+
+    @property
+    def max_upload_size_bytes(self) -> int:
+        """Return configured maximum CSV upload size in bytes."""
+        if (
+            self.max_upload_size_bytes_override is not None
+            and self.max_upload_size_bytes_override > 0
+        ):
+            return int(self.max_upload_size_bytes_override)
+        return max(1, int(self.max_upload_size_mb)) * 1024 * 1024
 
     @property
     def cors_origins(self) -> list[str]:

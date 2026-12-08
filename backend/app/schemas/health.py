@@ -40,10 +40,12 @@ class DatabaseStatus(BaseModel):
 
 
 class DatasetAvailabilityStatus(BaseModel):
-    """Sample dataset availability and registration status."""
+    """Sample dataset and active dataset availability status."""
 
     available: bool
     registered_in_db: bool
+    active_dataset_id: int | None = None
+    active_dataset_name: str | None = None
     path: str
     detail: str
 

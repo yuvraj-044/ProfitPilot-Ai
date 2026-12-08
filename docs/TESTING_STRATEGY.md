@@ -670,3 +670,32 @@ make test                                          # Runs all suites
 | Flaky test rate | 0% | > 1% |
 | Coverage trend | Stable/increasing | Decreasing 2+ runs |
 | E2E pass rate | 100% | < 100% |
+
+
+---
+
+## Phase 4 Implemented Test Suite (`backend/tests/`)
+
+Phase 4 backend tests run against isolated `tmp_path` SQLite databases and temporary upload directories (zero production DB usage, zero real Groq calls):
+
+- `test_health_and_db.py`: App startup, `/api/health`, `/api/health/groq` secret isolation, SQLite connection, `Dataset` ORM persistence.
+- `test_groq_client.py`: Mocked `AsyncGroq` error translation (missing key/model, invalid key, rate limit, unavailable model, timeouts/network errors, tool-guard).
+- `test_datasets.py`: Sample CSV existence, missing-CSV error reporting, `"None"` preservation in `marketing_campaign`, numeric/date validation, bounded sample preview, idempotent registration.
+- `test_dataset_management.py`: Multipart CSV upload, Unicode & path-traversal filename sanitization, invalid extension rejection, empty/malformed/binary CSV rejection, oversized upload (`413`), dataset listing & pagination, column profiling, missing value & duplicate row detection, retail formula consistency & integrity totals check, atomic active dataset switching, `ActiveDatasetService` error handling, safe deletion (preserving sample CSV on disk), invalid dataset ID (`404`/`422`), storage failure & DB rollback cleanup.
+
+
+---
+
+## Phase 4 Implemented Backend & Frontend Test Execution
+
+### Backend Suite (`backend/tests/`, 36 tests)
+- `tests/test_health_and_db.py`: App startup, `/api/health`, `/api/health/groq` secret isolation, SQLite init, `Dataset` ORM persistence.
+- `tests/test_groq_client.py`: Mocked `AsyncGroq` unit tests for missing/partial config, tool-calling guard, auth/rate-limit/model/network errors.
+- `tests/test_datasets.py`: Sample CSV existence, missing-file error reporting, schema/numeric/date validation, `"None"` preservation, bounded preview, idempotent registration.
+- `tests/test_dataset_management.py`: Multipart CSV upload + Unicode filename sanitization, invalid extension rejection, empty CSV rejection, malformed/binary CSV rejection, oversized upload (`413`), dataset listing & pagination, column profiling, duplicate row detection, dynamic retail formula totals check, transactional active dataset switching, `ActiveDatasetService`, safe deletion (preserving sample CSV), invalid ID (`404`/`422`), storage failure rollback & DB error file cleanup.
+
+Run locally:
+```bash
+cd backend && ./venv/bin/pytest -v && ruff check app tests
+cd frontend && npm run lint && npm run typecheck && npm run build
+```

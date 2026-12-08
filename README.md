@@ -78,6 +78,7 @@ See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/REA
 | [System Architecture](docs/SYSTEM_ARCHITECTURE.md) | Technical architecture with Mermaid diagrams |
 | [AI Agent Design](docs/AI_AGENT_DESIGN.md) | Agent specifications, tools, orchestration |
 | [Database Schema](docs/DATABASE_SCHEMA.md) | Data models, relationships, migration strategy |
+| [Data Dictionary](docs/DATA_DICTIONARY.md) | Sample retail dataset schema, formulas, and NA/`"None"` rules |
 | [API Specification](docs/API_SPECIFICATION.md) | REST endpoints, request/response schemas |
 | [UI/UX Guidelines](docs/UI_UX_GUIDELINES.md) | Design system, components, accessibility |
 | [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) | Phased delivery plan with milestones |
@@ -107,7 +108,7 @@ See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/REA
 
 ## Project Status
 
-**Phase 1 Foundation Complete** — Backend API, SQLite dataset metadata, Groq client wrapper, sample dataset validation, and Next.js application shell are implemented. Phase 2+ analytics and AI agents are pending approval.
+**Phase 4 Data Ingestion & Dataset Management Complete** — Secure CSV upload (`POST /api/datasets/upload`), profiling, validation, active dataset switching, safe deletion, and live frontend Data Management integration are implemented. Phase 5 analytics and ML modules are pending approval.
 
 ## License
 

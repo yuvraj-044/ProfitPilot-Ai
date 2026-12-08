@@ -351,10 +351,22 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
                 <div className="hidden xl:block">
                   <DatasetStatusIndicator
                     backendReachable={status.backendReachable}
-                    available={Boolean(status.sampleSummary?.available)}
-                    registeredInDb={Boolean(status.sampleSummary?.registered_in_db)}
-                    filename={status.sampleSummary?.original_filename}
-                    rowCount={status.sampleSummary?.row_count}
+                    available={
+                      Boolean(status.activeDataset) ||
+                      Boolean(status.sampleSummary?.available)
+                    }
+                    registeredInDb={
+                      Boolean(status.activeDataset) ||
+                      Boolean(status.sampleSummary?.registered_in_db)
+                    }
+                    filename={
+                      status.activeDataset?.original_filename ??
+                      status.sampleSummary?.original_filename
+                    }
+                    rowCount={
+                      status.activeDataset?.row_count ??
+                      status.sampleSummary?.row_count
+                    }
                   />
                 </div>
 

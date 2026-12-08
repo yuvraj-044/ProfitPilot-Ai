@@ -1,33 +1,46 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from "react";
+import {
+  AlertTriangle,
   CheckCircle2,
   Database,
   FileSpreadsheet,
+  Power,
   RefreshCw,
+  ShieldCheck,
+  Trash2,
   Upload,
 } from "lucide-react";
 
-import {
-  DataQualityIndicator,
-  DatasetStatusIndicator,
-} from "@/components/bi/BusinessIntelligence";
+import { DatasetStatusIndicator } from "@/components/bi/BusinessIntelligence";
 import {
   DataTable,
   MetricDisplay,
   Pagination,
+  ProgressIndicator,
   TableToolbar,
   type DataTableColumn,
 } from "@/components/data-display/DataDisplay";
 import {
+  ConfirmationDialog,
   EmptyState,
   ErrorState,
+  LoadingSkeleton,
   SuccessNotification,
 } from "@/components/feedback/Feedback";
-import { Badge } from "@/components/ui/Badge";
+import { Tabs } from "@/components/navigation/Navigation";
+import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, InfoCard } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
+import { Checkbox, TextInput } from "@/components/ui/Input";
 import {
   CardHeading,
   OverlineLabel,
@@ -36,74 +49,285 @@ import {
   SupportingText,
 } from "@/components/ui/Typography";
 import { useSystemStatus } from "@/hooks/useSystemStatus";
+import { apiClient, ApiClientError } from "@/lib/api";
+import type {
+  ColumnProfile,
+  Dataset,
+  DatasetPreview,
+  DatasetProfile,
+  DatasetValidationReport,
+} from "@/types/api";
 
 type PreviewRow = Record<string, string | number | null>;
 
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const PREVIEW_PAGE_SIZE = 10;
+const DATASET_LIST_PAGE_SIZE = 10;
+
+function validationBadgeVariant(status: string): BadgeVariant {
+  if (status === "passed") return "success";
+  if (status === "passed_with_warnings") return "warning";
+  if (status === "failed") return "critical";
+  return "neutral";
+}
 
 export function DataManagementView() {
   const {
-    loading,
+    loading: systemLoading,
     registering,
     backendReachable,
-    error,
-    actionMessage,
+    activeDataset,
     sampleSummary,
-    preview,
-    refresh,
+    refresh: refreshSystemStatus,
     registerSampleDataset,
-    loadPreviewPage,
   } = useSystemStatus();
 
+  // Registered datasets list
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [listPage, setListPage] = useState(1);
+  const [listTotalPages, setListTotalPages] = useState(1);
+  const [listTotal, setListTotal] = useState(0);
+  const [listLoading, setListLoading] = useState(false);
+
+  // Selected dataset detail inspection (preview, profile, validation)
+  const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null);
+  const [inspectTab, setInspectTab] = useState<"preview" | "profile" | "quality">(
+    "preview"
+  );
+  const [previewData, setPreviewData] = useState<DatasetPreview | null>(null);
   const [previewPage, setPreviewPage] = useState(1);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedFile, setSelectedFile] = useState<{
-    name: string;
-    sizeBytes: number;
-  } | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [previewSearch, setPreviewSearch] = useState("");
+  const [profileData, setProfileData] = useState<DatasetProfile | null>(null);
+  const [validationReport, setValidationReport] =
+    useState<DatasetValidationReport | null>(null);
+  const [inspectLoading, setInspectLoading] = useState(false);
+
+  // Upload state
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [customDatasetName, setCustomDatasetName] = useState("");
+  const [activateOnUpload, setActivateOnUpload] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const totalPreviewPages = preview
-    ? Math.max(1, Math.ceil(preview.total_rows / PREVIEW_PAGE_SIZE))
-    : 1;
+  // Feedback & confirmation dialogs
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [confirmActivateTarget, setConfirmActivateTarget] =
+    useState<Dataset | null>(null);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] =
+    useState<Dataset | null>(null);
+  const [mutating, setMutating] = useState(false);
 
-  const handlePreviewPageChange = (nextPage: number) => {
-    setPreviewPage(nextPage);
-    void loadPreviewPage(PREVIEW_PAGE_SIZE, (nextPage - 1) * PREVIEW_PAGE_SIZE);
-  };
+  const loadDatasetList = useCallback(
+    async (page = 1, preferredSelectId?: number) => {
+      setListLoading(true);
+      try {
+        const res = await apiClient.listDatasets(page, DATASET_LIST_PAGE_SIZE);
+        setDatasets(res.items);
+        setListPage(res.page);
+        setListTotalPages(res.total_pages);
+        setListTotal(res.total);
 
-  const validateSelectedFile = (file: File | undefined) => {
-    setFileError(null);
+        if (preferredSelectId) {
+          setSelectedDatasetId(preferredSelectId);
+        } else if (res.items.length > 0) {
+          setSelectedDatasetId((prev) => {
+            if (prev && res.items.some((item) => item.id === prev)) return prev;
+            const activeItem = res.items.find((item) => item.is_active);
+            return activeItem ? activeItem.id : res.items[0].id;
+          });
+        } else {
+          setSelectedDatasetId(null);
+        }
+      } catch (err) {
+        if (err instanceof ApiClientError) {
+          setFeedbackError(err.message);
+        }
+      } finally {
+        setListLoading(false);
+      }
+    },
+    []
+  );
+
+  const loadSelectedDetails = useCallback(
+    async (datasetId: number, page = 1) => {
+      setInspectLoading(true);
+      try {
+        const [prev, prof, val] = await Promise.all([
+          apiClient.getDatasetPreview(datasetId, page, PREVIEW_PAGE_SIZE),
+          apiClient.getDatasetProfile(datasetId),
+          apiClient.validateDataset(datasetId),
+        ]);
+        setPreviewData(prev);
+        setPreviewPage(prev.page);
+        setProfileData(prof);
+        setValidationReport(val);
+      } catch (err) {
+        if (err instanceof ApiClientError) {
+          setFeedbackError(err.message);
+        }
+      } finally {
+        setInspectLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (backendReachable) {
+      void loadDatasetList(1);
+    }
+  }, [backendReachable, loadDatasetList]);
+
+  useEffect(() => {
+    if (selectedDatasetId !== null && backendReachable) {
+      void loadSelectedDetails(selectedDatasetId, 1);
+    } else {
+      setPreviewData(null);
+      setProfileData(null);
+      setValidationReport(null);
+    }
+  }, [selectedDatasetId, backendReachable, loadSelectedDetails]);
+
+  const validateClientFile = (file: File | undefined) => {
+    setFeedbackError(null);
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSelectedFile(null);
-      setFileError("Only .csv files are accepted in this intake check.");
+      setFeedbackError("Only .csv files are accepted.");
+      return;
+    }
+    if (file.size === 0) {
+      setSelectedFile(null);
+      setFeedbackError("Selected CSV file is empty.");
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       setSelectedFile(null);
-      setFileError("Selected file exceeds the 50 MB workspace limit.");
+      setFeedbackError("Selected file exceeds the 25 MB workspace upload limit.");
       return;
     }
-    setSelectedFile({ name: file.name, sizeBytes: file.size });
+    setSelectedFile(file);
+    if (!customDatasetName.trim()) {
+      setCustomDatasetName(file.name.replace(/\.csv$/i, ""));
+    }
   };
 
   const handleFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    validateSelectedFile(e.target.files?.[0]);
+    validateClientFile(e.target.files?.[0]);
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
-    validateSelectedFile(e.dataTransfer.files?.[0]);
+    validateClientFile(e.dataTransfer.files?.[0]);
   };
 
-  const filteredPreviewRows = (preview?.records ?? []).filter((row) => {
-    if (!searchTerm.trim()) return true;
-    const q = searchTerm.toLowerCase();
+  const handleUploadSubmit = async () => {
+    if (!selectedFile) return;
+    setUploading(true);
+    setUploadProgress(0);
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+
+    try {
+      const res = await apiClient.uploadDataset(
+        selectedFile,
+        {
+          datasetName: customDatasetName,
+          activate: activateOnUpload,
+        },
+        (pct) => setUploadProgress(pct)
+      );
+      setFeedbackSuccess(res.message);
+      setSelectedFile(null);
+      setCustomDatasetName("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      await refreshSystemStatus();
+      await loadDatasetList(1, res.dataset_id);
+      setValidationReport(res.validation_report);
+    } catch (err) {
+      setFeedbackError(
+        err instanceof ApiClientError ? err.message : "Failed to upload CSV file."
+      );
+    } finally {
+      setUploading(false);
+      setUploadProgress(null);
+    }
+  };
+
+  const handleLoadSampleDataset = async () => {
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    const res = await registerSampleDataset();
+    if (res) {
+      setFeedbackSuccess(res.message);
+      await loadDatasetList(1, res.dataset.id);
+    }
+  };
+
+  const handleConfirmActivate = async () => {
+    if (!confirmActivateTarget) return;
+    setMutating(true);
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    try {
+      const res = await apiClient.activateDataset(confirmActivateTarget.id);
+      setConfirmActivateTarget(null);
+      setFeedbackSuccess(res.message);
+      await refreshSystemStatus();
+      await loadDatasetList(listPage, res.active_dataset.id);
+    } catch (err) {
+      setConfirmActivateTarget(null);
+      setFeedbackError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to activate dataset."
+      );
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteTarget) return;
+    const deletedId = confirmDeleteTarget.id;
+    setMutating(true);
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    try {
+      const res = await apiClient.deleteDataset(deletedId);
+      setConfirmDeleteTarget(null);
+      setFeedbackSuccess(res.message);
+      if (selectedDatasetId === deletedId) {
+        setSelectedDatasetId(null);
+      }
+      await refreshSystemStatus();
+      await loadDatasetList(1);
+    } catch (err) {
+      setConfirmDeleteTarget(null);
+      setFeedbackError(
+        err instanceof ApiClientError ? err.message : "Failed to delete dataset."
+      );
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const handlePreviewPageChange = (nextPage: number) => {
+    if (selectedDatasetId === null) return;
+    void loadSelectedDetails(selectedDatasetId, nextPage);
+  };
+
+  const selectedDataset =
+    datasets.find((d) => d.id === selectedDatasetId) ?? null;
+
+  const filteredPreviewRows = (previewData?.records ?? []).filter((row) => {
+    if (!previewSearch.trim()) return true;
+    const q = previewSearch.toLowerCase();
     return Object.values(row).some((val) =>
       String(val ?? "")
         .toLowerCase()
@@ -111,73 +335,201 @@ export function DataManagementView() {
     );
   });
 
-  const previewColumns: DataTableColumn<PreviewRow>[] = [
+  const datasetColumns: DataTableColumn<Dataset>[] = [
     {
-      key: "order_id",
-      header: "Order ID",
+      key: "name",
+      header: "Dataset Name",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setSelectedDatasetId(row.id)}
+          className="text-left font-heading font-semibold text-ink underline-offset-4 hover:underline"
+        >
+          {row.dataset_name}
+          {row.is_sample_dataset && (
+            <span className="ml-2 font-mono text-[10px] font-normal text-text-plum">
+              (Synthetic Sample)
+            </span>
+          )}
+        </button>
+      ),
+    },
+    {
+      key: "rows",
+      header: "Records",
       numeric: true,
-      render: (r) => String(r.order_id ?? ""),
+      render: (row) =>
+        `${row.row_count.toLocaleString()} × ${row.column_count}`,
     },
     {
-      key: "order_date",
-      header: "Order Date",
+      key: "uploaded",
+      header: "Upload Date",
       numeric: true,
-      render: (r) => String(r.order_date ?? ""),
+      render: (row) =>
+        new Date(row.upload_timestamp).toLocaleDateString(undefined, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        }),
     },
     {
-      key: "product_name",
-      header: "Product",
-      render: (r) => String(r.product_name ?? ""),
+      key: "validation",
+      header: "Validation",
+      render: (row) => (
+        <Badge variant={validationBadgeVariant(row.validation_status)} dot>
+          {row.validation_status.replaceAll("_", " ")}
+        </Badge>
+      ),
     },
     {
-      key: "category",
-      header: "Category",
-      render: (r) => String(r.category ?? ""),
-    },
-    {
-      key: "city",
-      header: "City",
-      render: (r) =>
-        r.city === null || r.city === "" ? (
-          <Badge variant="warning">Missing</Badge>
+      key: "active",
+      header: "Active",
+      render: (row) =>
+        row.is_active ? (
+          <Badge variant="success" dot>
+            Active
+          </Badge>
         ) : (
-          String(r.city)
+          <span className="font-mono text-xs text-text-muted">Inactive</span>
         ),
     },
     {
-      key: "marketing_campaign",
-      header: "Campaign",
-      render: (r) =>
-        r.marketing_campaign === null || r.marketing_campaign === "" ? (
-          <Badge variant="warning">Missing</Badge>
-        ) : (
-          String(r.marketing_campaign)
-        ),
-    },
-    {
-      key: "revenue_inr",
-      header: "Revenue (INR)",
+      key: "actions",
+      header: "Actions",
       align: "right",
-      numeric: true,
-      render: (r) =>
-        r.revenue_inr !== null && r.revenue_inr !== undefined
-          ? `₹${Number(r.revenue_inr).toLocaleString("en-IN")}`
-          : "—",
+      render: (row) => (
+        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSelectedDatasetId(row.id)}
+          >
+            Inspect
+          </Button>
+          {!row.is_active && (
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Power className="h-3 w-3" />}
+              onClick={() => setConfirmActivateTarget(row)}
+            >
+              Activate
+            </Button>
+          )}
+          <Button
+            variant="danger"
+            size="sm"
+            aria-label={`Delete ${row.dataset_name}`}
+            leftIcon={<Trash2 className="h-3 w-3" />}
+            onClick={() => setConfirmDeleteTarget(row)}
+          >
+            Delete
+          </Button>
+        </div>
+      ),
     },
   ];
 
+  const previewColumns: DataTableColumn<PreviewRow>[] = (
+    previewData?.columns ?? []
+  ).map((col) => ({
+    key: col,
+    header: col,
+    render: (row) => {
+      const val = row[col];
+      if (val === null || val === undefined || val === "") {
+        return <Badge variant="warning">Missing</Badge>;
+      }
+      return String(val);
+    },
+  }));
+
+  const profileColumns: DataTableColumn<ColumnProfile>[] = [
+    {
+      key: "column_name",
+      header: "Column",
+      numeric: true,
+      render: (c) => c.column_name,
+    },
+    {
+      key: "inferred_type",
+      header: "Inferred Type",
+      render: (c) => <Badge variant="neutral">{c.inferred_type}</Badge>,
+    },
+    {
+      key: "non_null",
+      header: "Non-Null",
+      align: "right",
+      numeric: true,
+      render: (c) => c.non_null_count.toLocaleString(),
+    },
+    {
+      key: "missing",
+      header: "Missing",
+      align: "right",
+      numeric: true,
+      render: (c) =>
+        c.missing_count > 0 ? (
+          <Badge variant="warning">
+            {c.missing_count} ({c.missing_pct}%)
+          </Badge>
+        ) : (
+          "0 (0%)"
+        ),
+    },
+    {
+      key: "unique",
+      header: "Unique",
+      align: "right",
+      numeric: true,
+      render: (c) => c.unique_count.toLocaleString(),
+    },
+    {
+      key: "samples",
+      header: "Sample Values",
+      render: (c) => (
+        <span className="font-mono text-xs text-text-secondary">
+          {c.sample_values.join(", ") || "—"}
+        </span>
+      ),
+    },
+  ];
+
+  interface RetailIntegrityDetails {
+    schema_matched: boolean;
+    marketing_campaign_none_count: number;
+    total_revenue_inr: number;
+    total_gross_profit_inr: number;
+    total_net_profit_inr: number;
+    formula_mismatches: Record<string, number>;
+    data_limitations: string[];
+  }
+
+  const rawRetailIntegrity = validationReport?.detailed_results?.retail_integrity;
+  const retailIntegrity =
+    rawRetailIntegrity &&
+    typeof rawRetailIntegrity === "object" &&
+    "schema_matched" in rawRetailIntegrity
+      ? (rawRetailIntegrity as RetailIntegrityDetails)
+      : null;
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <OverlineLabel>Phase 1 Live Backend + Phase 4 Intake Prep</OverlineLabel>
-            <Badge variant="informational">Synthetic Sample Data</Badge>
+            <OverlineLabel>Phase 4 Dataset Management</OverlineLabel>
+            <Badge variant={activeDataset ? "success" : "warning"} dot>
+              {activeDataset
+                ? `Active: ${activeDataset.dataset_name}`
+                : "No Active Dataset"}
+            </Badge>
           </div>
           <PageHeading className="mt-1">Data Management</PageHeading>
           <SupportingText className="mt-1">
-            Inspect the synthetic Indian retail demonstration dataset, verify
-            missing values without zero-imputation, and preview bounded records.
+            Upload CSV files, inspect column profiles and quality reports, switch
+            the active dataset, and load the bundled synthetic sample dataset.
           </SupportingText>
         </div>
 
@@ -185,11 +537,14 @@ export function DataManagementView() {
           <Button
             variant="outline"
             size="sm"
-            loading={loading}
+            loading={systemLoading || listLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void refresh()}
+            onClick={() => {
+              void refreshSystemStatus();
+              void loadDatasetList(listPage);
+            }}
           >
-            Refresh Validation
+            Refresh
           </Button>
           <Button
             variant="primary"
@@ -197,235 +552,515 @@ export function DataManagementView() {
             loading={registering}
             disabled={!backendReachable || !sampleSummary?.available}
             leftIcon={<Database className="h-3.5 w-3.5" />}
-            onClick={() => void registerSampleDataset()}
+            onClick={() => void handleLoadSampleDataset()}
           >
             {sampleSummary?.registered_in_db
-              ? "Registered in SQLite"
-              : "Register Sample Dataset"}
+              ? "Sample Dataset Loaded"
+              : "Load Sample Dataset"}
           </Button>
         </div>
       </div>
 
-      {error && (
+      {feedbackError && (
         <ErrorState
-          title="Backend unavailable"
-          message={error}
-          onRetry={() => void refresh()}
+          title="Dataset operation error"
+          message={feedbackError}
+          onRetry={() => {
+            setFeedbackError(null);
+            void refreshSystemStatus();
+            void loadDatasetList(listPage);
+          }}
         />
       )}
 
-      {actionMessage && (
+      {feedbackSuccess && (
         <SuccessNotification
-          title="Database registration"
-          message={actionMessage}
+          title="Dataset action completed"
+          message={feedbackSuccess}
+          onDismiss={() => setFeedbackSuccess(null)}
         />
       )}
 
-      {/* Sample Dataset Summary & Quality */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2 space-y-4">
+      {/* Upload + Active Dataset Summary */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
             <div>
-              <OverlineLabel>Synthetic Demonstration Dataset</OverlineLabel>
+              <OverlineLabel>Secure CSV Ingestion</OverlineLabel>
+              <CardHeading className="mt-0.5">Upload CSV File</CardHeading>
+            </div>
+            <Badge variant="neutral">CSV Only • Max 25 MB</Badge>
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`flex flex-col items-center justify-center rounded-md border border-dashed px-5 py-6 text-center transition-colors ${
+              isDragging
+                ? "border-ink bg-signal/20"
+                : "border-border-default bg-canvas"
+            }`}
+          >
+            <FileSpreadsheet className="h-7 w-7 text-text-secondary" />
+            <p className="mt-2 font-heading text-sm font-semibold text-ink">
+              Drag &amp; drop a CSV file here, or select from your computer
+            </p>
+            <p className="mt-1 text-xs text-text-secondary">
+              Server validates file structure, generates a UUID filename, and runs
+              automated quality profiling without modifying original values.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleFileInputChange}
+              className="sr-only"
+              aria-label="Choose CSV file"
+            />
+            <div className="mt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Upload className="h-3.5 w-3.5" />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Choose CSV File
+              </Button>
+            </div>
+          </div>
+
+          {selectedFile && (
+            <div className="space-y-3 rounded-md border border-border-default bg-surface-secondary/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-2 font-mono text-ink">
+                  <CheckCircle2 className="h-4 w-4 text-text-signal" />
+                  {selectedFile.name} (
+                  {(selectedFile.size / 1024).toFixed(1)} KB)
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setCustomDatasetName("");
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                  }}
+                >
+                  Clear
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <TextInput
+                  label="Dataset Display Name"
+                  value={customDatasetName}
+                  onChange={(e) => setCustomDatasetName(e.target.value)}
+                  placeholder="Optional friendly name"
+                />
+                <div className="flex items-end pb-2">
+                  <Checkbox
+                    label="Set as active dataset after upload"
+                    checked={activateOnUpload}
+                    onChange={(e) => setActivateOnUpload(e.target.checked)}
+                  />
+                </div>
+              </div>
+
+              {uploading && uploadProgress !== null && (
+                <ProgressIndicator
+                  label="Uploading CSV"
+                  value={uploadProgress}
+                  tone="lime"
+                />
+              )}
+
+              <div className="flex justify-end">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={uploading}
+                  disabled={!backendReachable}
+                  leftIcon={<Upload className="h-3.5 w-3.5" />}
+                  onClick={() => void handleUploadSubmit()}
+                >
+                  Upload &amp; Validate CSV
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-5 lg:col-span-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+            <div>
+              <OverlineLabel>Active Workspace Dataset</OverlineLabel>
               <CardHeading className="mt-0.5">
-                {sampleSummary?.dataset_name ||
-                  "ProfitPilot Retail Business Sample (INR)"}
+                {activeDataset ? activeDataset.dataset_name : "None Selected"}
               </CardHeading>
             </div>
             <DatasetStatusIndicator
               backendReachable={backendReachable}
-              available={Boolean(sampleSummary?.available)}
-              registeredInDb={Boolean(sampleSummary?.registered_in_db)}
-              filename={sampleSummary?.original_filename}
-              rowCount={sampleSummary?.row_count}
+              available={Boolean(activeDataset) || Boolean(sampleSummary?.available)}
+              registeredInDb={
+                Boolean(activeDataset) || Boolean(sampleSummary?.registered_in_db)
+              }
+              filename={
+                activeDataset?.original_filename ??
+                sampleSummary?.original_filename
+              }
+              rowCount={activeDataset?.row_count ?? sampleSummary?.row_count}
             />
           </div>
 
-          {sampleSummary?.available ? (
-            <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <MetricDisplay
-                  label="Rows × Columns"
-                  value={`${sampleSummary.row_count.toLocaleString()} × ${sampleSummary.column_count}`}
-                />
-                <MetricDisplay
-                  label="Date Range"
-                  value={`${sampleSummary.date_range.start} → ${sampleSummary.date_range.end}`}
-                />
-                <MetricDisplay
-                  label='Campaign "None"'
-                  value={`${sampleSummary.marketing_campaign_values.None ?? 0} rows`}
-                  hint="Preserved as valid category"
-                />
-              </div>
-
-              <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Missing Values Reported (Never Coerced to Zero)
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {Object.entries(
-                    sampleSummary.missing_values.columns_with_missing
-                  ).map(([col, count]) => (
-                    <Badge key={col} variant="warning">
-                      {col}: {count} blank
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            </>
+          {activeDataset ? (
+            <div className="grid grid-cols-2 gap-3">
+              <MetricDisplay
+                label="Rows × Cols"
+                value={`${activeDataset.row_count.toLocaleString()} × ${activeDataset.column_count}`}
+              />
+              <MetricDisplay
+                label="Validation"
+                value={activeDataset.validation_status.replaceAll("_", " ")}
+              />
+              <MetricDisplay
+                label="Schema"
+                value={
+                  activeDataset.is_sample_dataset
+                    ? "Sample Retail"
+                    : activeDataset.dataset_type
+                }
+              />
+              <MetricDisplay
+                label="File Size"
+                value={(activeDataset.file_size / 1024).toFixed(1)}
+                unit="KB"
+              />
+            </div>
           ) : (
             <EmptyState
-              title="Sample dataset summary unavailable"
-              description="Start the FastAPI backend to inspect sample_data/profitpilot_retail_business.csv."
+              title="No active dataset selected"
+              description="Upload a CSV or click 'Load Sample Dataset' to set an active dataset."
             />
           )}
         </Card>
-
-        <DataQualityIndicator summary={sampleSummary} />
       </div>
 
-      {/* Safe CSV Upload Intake UI (Backend Upload Deferred to Phase 4) */}
-      <Card className="p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <OverlineLabel>Custom Dataset Intake (Phase 4 Backend Pending)</OverlineLabel>
-            <CardHeading className="mt-0.5">Upload CSV File</CardHeading>
-            <SupportingText className="mt-1">
-              Validates `.csv` extension and 50 MB size limit locally. Multipart
-              ingestion and schema mapping persist in Phase 4.
-            </SupportingText>
-          </div>
-          <Badge variant="neutral">Read-Only Intake Preview</Badge>
-        </div>
-
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`flex flex-col items-center justify-center rounded-md border border-dashed px-6 py-8 text-center transition-colors ${
-            isDragging
-              ? "border-ink bg-signal/20"
-              : "border-border-default bg-canvas"
-          }`}
-        >
-          <FileSpreadsheet className="h-7 w-7 text-text-secondary" />
-          <p className="mt-2.5 font-heading text-sm font-semibold text-ink">
-            Select or drop a CSV file to inspect local eligibility
-          </p>
-          <p className="mt-1 text-xs text-text-secondary">
-            Accepted format: `.csv` up to 50 MB. Files are never executed or
-            transmitted in Phase 3.
-          </p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={handleFileInputChange}
-            className="sr-only"
-            aria-label="Choose CSV file"
-          />
-          <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Upload className="h-3.5 w-3.5" />}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Choose CSV File
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled
-              title="Backend CSV ingestion endpoint connects in Phase 4"
-            >
-              Upload to Backend (Phase 4)
-            </Button>
-          </div>
-        </div>
-
-        {fileError && <ErrorState title="Invalid file" message={fileError} />}
-
-        {selectedFile && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-default bg-surface-secondary px-4 py-3 text-xs">
-            <span className="inline-flex items-center gap-2 font-mono text-ink">
-              <CheckCircle2 className="h-4 w-4 text-text-signal" />
-              {selectedFile.name} (
-              {(selectedFile.sizeBytes / 1024).toFixed(1)} KB)
-            </span>
-            <Badge variant="informational">
-              Ready for Phase 4 Ingestion Endpoint
-            </Badge>
-          </div>
-        )}
-      </Card>
-
-      {/* Bounded Sample CSV Preview */}
+      {/* Dataset List */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <SectionHeading>Bounded Sample CSV Preview</SectionHeading>
-            <SupportingText>
-              Displays {PREVIEW_PAGE_SIZE} records per page from the synthetic
-              demonstration file without loading the full CSV into a single response.
-            </SupportingText>
-          </div>
+        <div>
+          <SectionHeading>Registered Datasets ({listTotal})</SectionHeading>
+          <SupportingText>
+            Select any dataset below to inspect paginated preview rows, column
+            profiles, and quality validation reports.
+          </SupportingText>
         </div>
 
-        <TableToolbar
-          searchValue={searchTerm}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder="Filter current preview slice..."
-          summaryText={
-            preview
-              ? `Showing ${filteredPreviewRows.length} of ${preview.returned_rows} slice rows (${preview.total_rows.toLocaleString()} total)`
-              : "Awaiting backend preview"
-          }
-          actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                void loadPreviewPage(
-                  PREVIEW_PAGE_SIZE,
-                  (previewPage - 1) * PREVIEW_PAGE_SIZE
-                )
-              }
-            >
-              Refresh Slice
-            </Button>
-          }
-        />
-
-        {preview && preview.records.length > 0 ? (
+        {listLoading ? (
+          <Card className="p-5">
+            <LoadingSkeleton lines={4} />
+          </Card>
+        ) : datasets.length === 0 ? (
+          <EmptyState
+            title="No datasets registered yet"
+            description="Upload a CSV file above or click 'Load Sample Dataset' to begin."
+          />
+        ) : (
           <>
             <DataTable
-              columns={previewColumns}
-              rows={filteredPreviewRows}
-              rowKey={(r, idx) => `${String(r.order_id ?? idx)}`}
+              columns={datasetColumns}
+              rows={datasets}
+              rowKey={(d) => String(d.id)}
             />
-            <Pagination
-              page={previewPage}
-              totalPages={totalPreviewPages}
-              onPageChange={handlePreviewPageChange}
-            />
+            {listTotalPages > 1 && (
+              <Pagination
+                page={listPage}
+                totalPages={listTotalPages}
+                onPageChange={(nextPage) => void loadDatasetList(nextPage)}
+              />
+            )}
           </>
-        ) : (
-          <EmptyState
-            title="Sample preview unavailable"
-            description="Start the FastAPI backend to browse bounded pages of sample_data/profitpilot_retail_business.csv."
-          />
         )}
       </section>
 
-      <InfoCard
-        eyebrow="Data Integrity Guarantee"
-        title="Source CSV Remains Read-Only"
-        description="ProfitPilot AI never modifies sample_data/profitpilot_retail_business.csv or silently fills missing cells with zero."
+      {/* Selected Dataset Inspector */}
+      {selectedDataset && (
+        <section className="space-y-4 rounded-md border border-ink bg-surface-elevated p-5">
+          <div className="flex flex-col gap-3 border-b border-border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <OverlineLabel>Dataset Inspector</OverlineLabel>
+                {selectedDataset.is_sample_dataset && (
+                  <Badge variant="informational">
+                    Synthetic Demonstration Data
+                  </Badge>
+                )}
+                {selectedDataset.is_active && (
+                  <Badge variant="success" dot>
+                    Active
+                  </Badge>
+                )}
+              </div>
+              <SectionHeading className="mt-1">
+                {selectedDataset.dataset_name}
+              </SectionHeading>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                loading={inspectLoading}
+                onClick={() =>
+                  void loadSelectedDetails(selectedDataset.id, previewPage)
+                }
+              >
+                Re-run Validation
+              </Button>
+              {!selectedDataset.is_active && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setConfirmActivateTarget(selectedDataset)}
+                >
+                  Activate Dataset
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <Tabs
+            activeTab={inspectTab}
+            onChange={(id) =>
+              setInspectTab(id as "preview" | "profile" | "quality")
+            }
+            tabs={[
+              {
+                id: "preview",
+                label: "Dataset Preview",
+                badge: previewData
+                  ? `${previewData.total_rows.toLocaleString()} rows`
+                  : undefined,
+              },
+              {
+                id: "profile",
+                label: "Column Profile",
+                badge: profileData
+                  ? `${profileData.column_count} cols`
+                  : undefined,
+              },
+              {
+                id: "quality",
+                label: "Quality & Validation",
+                badge: validationReport
+                  ? validationReport.validation_status.replaceAll("_", " ")
+                  : undefined,
+              },
+            ]}
+          />
+
+          {inspectLoading ? (
+            <LoadingSkeleton lines={5} />
+          ) : inspectTab === "preview" ? (
+            <div className="space-y-3">
+              <TableToolbar
+                searchValue={previewSearch}
+                onSearchChange={setPreviewSearch}
+                searchPlaceholder="Filter current preview page..."
+                summaryText={
+                  previewData
+                    ? `Page ${previewData.page} of ${previewData.total_pages} (${previewData.total_rows.toLocaleString()} total rows)`
+                    : undefined
+                }
+              />
+
+              {previewData && previewData.records.length > 0 ? (
+                <>
+                  <DataTable
+                    columns={previewColumns}
+                    rows={filteredPreviewRows}
+                    rowKey={(_r, idx) => `row-${previewData.offset + idx}`}
+                  />
+                  <Pagination
+                    page={previewData.page}
+                    totalPages={previewData.total_pages}
+                    onPageChange={handlePreviewPageChange}
+                  />
+                </>
+              ) : (
+                <EmptyState
+                  title="No preview records available"
+                  description="This dataset contains no previewable data rows."
+                />
+              )}
+            </div>
+          ) : inspectTab === "profile" && profileData ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <MetricDisplay
+                  label="Completeness"
+                  value={`${profileData.quality_summary.completeness_pct}%`}
+                />
+                <MetricDisplay
+                  label="Missing Cells"
+                  value={String(
+                    profileData.missing_value_summary.total_missing_cells
+                  )}
+                />
+                <MetricDisplay
+                  label="Duplicate Rows"
+                  value={String(profileData.duplicate_row_count)}
+                />
+                <MetricDisplay
+                  label="Empty Rows / Cols"
+                  value={`${profileData.quality_summary.empty_row_count} / ${profileData.quality_summary.empty_column_count}`}
+                />
+              </div>
+
+              <DataTable
+                columns={profileColumns}
+                rows={profileData.columns}
+                rowKey={(c) => c.column_name}
+              />
+            </div>
+          ) : inspectTab === "quality" && validationReport ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <MetricDisplay
+                  label="Validation Status"
+                  value={validationReport.validation_status.replaceAll("_", " ")}
+                />
+                <MetricDisplay
+                  label="Checks Passed"
+                  value={`${validationReport.checks_passed} / ${validationReport.total_checks}`}
+                />
+                <MetricDisplay
+                  label="Errors"
+                  value={String(validationReport.errors.length)}
+                />
+                <MetricDisplay
+                  label="Warnings"
+                  value={String(validationReport.warnings.length)}
+                />
+              </div>
+
+              {retailIntegrity?.schema_matched && (
+                <div className="rounded-md border border-border-default bg-canvas p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <OverlineLabel>
+                      Retail Schema Integrity Checks (Calculated)
+                    </OverlineLabel>
+                    <Badge variant="success">
+                      Campaign &quot;None&quot; Preserved (
+                      {retailIntegrity.marketing_campaign_none_count} rows)
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <MetricDisplay
+                      label="Revenue Checksum"
+                      value={`₹${retailIntegrity.total_revenue_inr.toLocaleString("en-IN")}`}
+                    />
+                    <MetricDisplay
+                      label="Gross Profit"
+                      value={`₹${retailIntegrity.total_gross_profit_inr.toLocaleString("en-IN")}`}
+                    />
+                    <MetricDisplay
+                      label="Net Profit"
+                      value={`₹${retailIntegrity.total_net_profit_inr.toLocaleString("en-IN")}`}
+                    />
+                    <MetricDisplay
+                      label="Formula Mismatches"
+                      value={String(
+                        Object.values(
+                          retailIntegrity.formula_mismatches
+                        ).reduce((acc, n) => acc + n, 0)
+                      )}
+                    />
+                  </div>
+                  {retailIntegrity.data_limitations.length > 0 && (
+                    <ul className="list-disc space-y-1 pl-5 text-xs text-text-secondary">
+                      {retailIntegrity.data_limitations.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {validationReport.errors.length > 0 && (
+                <div className="space-y-2">
+                  <OverlineLabel>Validation Errors</OverlineLabel>
+                  {validationReport.errors.map((err, i) => (
+                    <div
+                      key={`${err.code}-${i}`}
+                      className="flex items-start gap-2 rounded-md border border-alert bg-[var(--status-critical-bg)] px-3.5 py-2.5 text-xs text-text-alert"
+                    >
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        <strong>{err.code}:</strong> {err.message}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {validationReport.warnings.length > 0 ? (
+                <div className="space-y-2">
+                  <OverlineLabel>Validation Warnings</OverlineLabel>
+                  {validationReport.warnings.map((w, i) => (
+                    <div
+                      key={`${w.code}-${w.column ?? i}-${i}`}
+                      className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-xs text-text-warning"
+                    >
+                      <strong>{w.code}:</strong> {w.message}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-md border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-3 text-xs text-text-signal">
+                  <ShieldCheck className="h-4 w-4" />
+                  No validation warnings or missing-value anomalies detected.
+                </div>
+              )}
+            </div>
+          ) : null}
+        </section>
+      )}
+
+      {/* Activation Confirmation Dialog */}
+      <ConfirmationDialog
+        open={confirmActivateTarget !== null}
+        title="Switch Active Dataset?"
+        description={
+          confirmActivateTarget
+            ? `Activate "${confirmActivateTarget.dataset_name}" (${confirmActivateTarget.row_count.toLocaleString()} rows)? Any previously active dataset will be deactivated.`
+            : ""
+        }
+        confirmLabel="Activate Dataset"
+        loading={mutating}
+        onConfirm={() => void handleConfirmActivate()}
+        onCancel={() => setConfirmActivateTarget(null)}
+      />
+
+      {/* Deletion Confirmation Dialog */}
+      <ConfirmationDialog
+        open={confirmDeleteTarget !== null}
+        title="Delete Dataset?"
+        description={
+          confirmDeleteTarget
+            ? confirmDeleteTarget.is_sample_dataset
+              ? `Remove the database registration for "${confirmDeleteTarget.dataset_name}"? The bundled sample CSV file on disk will remain preserved.`
+              : `Permanently delete "${confirmDeleteTarget.dataset_name}" and remove its stored CSV file from the backend?`
+            : ""
+        }
+        confirmLabel="Delete Dataset"
+        destructive
+        loading={mutating}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setConfirmDeleteTarget(null)}
       />
     </div>
   );

@@ -735,3 +735,79 @@ FROM sqlite_master WHERE type='table';
 -- Index usage
 EXPLAIN QUERY PLAN SELECT * FROM sales_transaction WHERE workspace_id=? AND transaction_date>=?;
 ```
+
+
+---
+
+## Phase 4 Implemented Table (`datasets`)
+
+The active SQLite schema in `backend/app/models/dataset.py` implements the `datasets` metadata table for both the bundled sample dataset and user-uploaded CSV files:
+
+```sql
+CREATE TABLE datasets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    original_filename VARCHAR(255) NOT NULL,
+    stored_filename VARCHAR(255) NOT NULL,
+    file_path VARCHAR(512) NOT NULL,
+    file_size INTEGER NOT NULL DEFAULT 0 CHECK (file_size >= 0),
+    file_type VARCHAR(32) NOT NULL DEFAULT 'csv',
+    row_count INTEGER NOT NULL DEFAULT 0 CHECK (row_count >= 0),
+    column_count INTEGER NOT NULL DEFAULT 0 CHECK (column_count >= 0),
+    status VARCHAR(32) NOT NULL DEFAULT 'ready'
+        CHECK (status IN ('ready', 'registered', 'uploaded', 'validated', 'invalid', 'error', 'archived')),
+    validation_status VARCHAR(32) NOT NULL DEFAULT 'pending'
+        CHECK (validation_status IN ('pending', 'passed', 'passed_with_warnings', 'failed')),
+    dataset_type VARCHAR(64) NOT NULL DEFAULT 'generic_csv',
+    is_active BOOLEAN NOT NULL DEFAULT 0,
+    is_sample_dataset BOOLEAN NOT NULL DEFAULT 0,
+    validation_summary_json TEXT,
+    upload_date TIMESTAMP NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
+
+CREATE UNIQUE INDEX uq_datasets_single_active
+ON datasets (is_active)
+WHERE is_active = 1;
+```
+
+- Raw CSV files are stored on backend local disk (`UPLOAD_DIR` using server-generated UUID filenames) rather than inside database text blobs.
+- `uq_datasets_single_active` guarantees at most one active dataset row in SQLite at any time.
+
+
+---
+
+## Phase 4 Implemented Metadata Table (`datasets`)
+
+Implemented in `backend/app/models/dataset.py` with SQLite WAL mode and partial unique index enforcement (`uq_datasets_single_active`):
+
+```sql
+CREATE TABLE datasets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    original_filename VARCHAR(255) NOT NULL,
+    stored_filename VARCHAR(255) NOT NULL,
+    file_path VARCHAR(512) NOT NULL,
+    file_size INTEGER NOT NULL DEFAULT 0 CHECK (file_size >= 0),
+    file_type VARCHAR(32) NOT NULL DEFAULT 'csv',
+    row_count INTEGER NOT NULL DEFAULT 0 CHECK (row_count >= 0),
+    column_count INTEGER NOT NULL DEFAULT 0 CHECK (column_count >= 0),
+    status VARCHAR(32) NOT NULL DEFAULT 'ready'
+        CHECK (status IN ('ready', 'registered', 'uploaded', 'validated', 'invalid', 'error', 'archived')),
+    validation_status VARCHAR(32) NOT NULL DEFAULT 'pending'
+        CHECK (validation_status IN ('pending', 'passed', 'passed_with_warnings', 'failed')),
+    dataset_type VARCHAR(64) NOT NULL DEFAULT 'generic_csv',
+    is_active BOOLEAN NOT NULL DEFAULT 0,
+    is_sample_dataset BOOLEAN NOT NULL DEFAULT 0,
+    validation_summary_json TEXT,
+    upload_date DATETIME NOT NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL
+);
+
+CREATE UNIQUE INDEX uq_datasets_single_active ON datasets (is_active) WHERE is_active = 1;
+```
+
+- Raw CSV payloads are stored securely on disk under `UPLOAD_DIR` with UUID filenames (`stored_filename`), never inside database text columns.
+- Legacy Phase 1 `datasets` tables are upgraded automatically via `_migrate_legacy_datasets_table()` in `backend/app/core/database.py`.

@@ -1,9 +1,8 @@
 """SQLAlchemy database engine, session management, and initialization helpers."""
 
 from collections.abc import Generator
-from typing import Tuple
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -54,15 +53,45 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _migrate_legacy_datasets_table(target_engine: Engine) -> None:
+    """Upgrade an existing Phase 1 datasets table in-place if new columns are missing."""
+    inspector = inspect(target_engine)
+    if "datasets" not in inspector.get_table_names():
+        return
+
+    existing_cols = {col["name"] for col in inspector.get_columns("datasets")}
+    alters = [
+        ("stored_filename", "ALTER TABLE datasets ADD COLUMN stored_filename VARCHAR(255) NOT NULL DEFAULT ''"),
+        ("file_path", "ALTER TABLE datasets ADD COLUMN file_path VARCHAR(512) NOT NULL DEFAULT ''"),
+        ("file_size", "ALTER TABLE datasets ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0"),
+        ("validation_status", "ALTER TABLE datasets ADD COLUMN validation_status VARCHAR(32) NOT NULL DEFAULT 'pending'"),
+        ("dataset_type", "ALTER TABLE datasets ADD COLUMN dataset_type VARCHAR(64) NOT NULL DEFAULT 'generic_csv'"),
+        ("is_active", "ALTER TABLE datasets ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 0"),
+        ("validation_summary_json", "ALTER TABLE datasets ADD COLUMN validation_summary_json TEXT"),
+    ]
+    with target_engine.begin() as conn:
+        for col_name, ddl in alters:
+            if col_name not in existing_cols:
+                conn.execute(text(ddl))
+        if target_engine.dialect.name == "sqlite":
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_datasets_single_active "
+                    "ON datasets (is_active) WHERE is_active = 1"
+                )
+            )
+
+
 def init_db(target_engine: Engine | None = None) -> None:
     """Create all database tables registered on Base metadata."""
-    # Ensure ORM models are imported before creating tables
     import app.models.dataset  # noqa: F401
 
-    Base.metadata.create_all(bind=target_engine or engine)
+    chosen_engine = target_engine or engine
+    Base.metadata.create_all(bind=chosen_engine)
+    _migrate_legacy_datasets_table(chosen_engine)
 
 
-def check_db_connection(target_engine: Engine | None = None) -> Tuple[bool, str]:
+def check_db_connection(target_engine: Engine | None = None) -> tuple[bool, str]:
     """Verify database connectivity using a lightweight query."""
     try:
         with (target_engine or engine).connect() as connection:
