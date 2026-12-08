@@ -6,7 +6,14 @@
 
 ## Overview
 
-ProfitPilot AI transforms raw operational data into actionable business intelligence for growing businesses. The platform combines deterministic Python-based analytics with Groq-powered AI agents to deliver revenue optimization, customer intelligence, inventory management, workforce insights, and strategic growth simulation — all without requiring a data science team.
+ProfitPilot AI transforms raw operational data into actionable business intelligence for growing businesses. The platform combines deterministic Python-based analytics with Groq-powered AI agents to deliver revenue optimization, customer intelligence, inventory management, workforce insights, and ML-powered predictive intelligence — all without requiring a data science team.
+
+## Screenshots
+
+### Sales Analytics Workspace
+![ProfitPilot AI Sales Analytics](docs/screenshots/sales-analytics.jpg)
+
+*Live workspace connected to the Python analytics engine (`profitpilot_retail_business.csv`), showing multi-dimensional date/segment filters, transparent missing-value reporting without zero-imputation, and deterministic KPI cards (`Total Sales Revenue`, `Unique Orders & Units`, `Average Order Value`, and `Average Discount Rate`).*
 
 ## Core Capabilities
 
@@ -41,7 +48,7 @@ ProfitPilot AI transforms raw operational data into actionable business intellig
 - **Orchestration**: Central AI orchestrator with 6 specialized business agents
 - **Calculation**: Python handles all financial/business calculations; LLM handles reasoning and coordination only
 
-## Quick Start (macOS — Phase 1 Foundation)
+## Quick Start (macOS)
 
 ### 1. Backend (FastAPI + SQLite + Groq SDK)
 
@@ -50,8 +57,8 @@ cd backend
 python3.11 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp ../.env.example .env
-# Optional for Phase 2+ AI endpoints: set GROQ_API_KEY and GROQ_MODEL in .env
+cp .env.example .env
+# For AI Business Assistant endpoints: set GROQ_API_KEY and GROQ_MODEL in backend/.env
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -64,9 +71,30 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the application shell and [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for FastAPI OpenAPI docs.
+Open [http://localhost:3000](http://localhost:3000) for the application and [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for FastAPI OpenAPI docs.
 
-See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for detailed instructions and test commands.
+See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for detailed setup and test commands.
+
+## Live Deployment
+
+- **Frontend (Vercel):** [https://profitpilot--ai.vercel.app](https://profitpilot--ai.vercel.app)
+- **Backend API (Render):** [https://profitpilot-ai-backend.onrender.com](https://profitpilot-ai-backend.onrender.com)
+- **Backend Swagger Docs:** [https://profitpilot-ai-backend.onrender.com/docs](https://profitpilot-ai-backend.onrender.com/docs)
+- **Backend Health Check:** [https://profitpilot-ai-backend.onrender.com/api/health](https://profitpilot-ai-backend.onrender.com/api/health)
+
+## Deployment (Vercel + Render)
+
+- **Backend (Render Web Service):**
+  - **Root Directory:** repository root (`.`) so `sample_data/profitpilot_retail_business.csv` stays bundled alongside `backend/`
+  - **Build Command:** `pip install -r backend/requirements.txt`
+  - **Start Command:** `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+  - **Health Check Path:** `/api/health`
+  - **Environment Variables:** `APP_ENV=production`, `PYTHON_VERSION=3.11.15`, `FRONTEND_URL=https://<your-vercel-domain>`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL=https://api.groq.com/openai/v1`, `MAX_UPLOAD_SIZE_MB=25`
+- **Frontend (Vercel):**
+  - **Root Directory:** `frontend`
+  - **Environment Variable (`Config`):** `NEXT_PUBLIC_API_BASE_URL=https://<your-render-service>.onrender.com` (never place `GROQ_API_KEY` or `NEXT_PUBLIC_GROQ_*` in Vercel)
+
+See [Production Readiness Checklist](docs/PRODUCTION_READINESS_CHECKLIST.md) for pre-deploy verification and persistent storage notes.
 
 ## Documentation
 
@@ -84,6 +112,8 @@ See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/REA
 | [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) | Phased delivery plan with milestones |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | Test pyramid, coverage targets, CI/CD |
 | [Assumptions & Limitations](docs/ASSUMPTIONS_AND_LIMITATIONS.md) | Known constraints and open decisions |
+| [Phase 9 Review Report](docs/PHASE_9_REVIEW_REPORT.md) | System-wide audit, testing & security hardening report |
+| [Production Readiness Checklist](docs/PRODUCTION_READINESS_CHECKLIST.md) | Pre-deployment verification checklist |
 
 ## Design Philosophy
 
@@ -108,7 +138,7 @@ See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/REA
 
 ## Project Status
 
-**Phases 1–7 Complete** — Foundation, Editorial Design System, Data Ingestion & Dataset Management (`/data`), Deterministic Business Analytics Engine (`/`, `/sales`, `/finance`, `/customers`, `/inventory`), Machine Learning & Predictive Intelligence (`/predictions`), and Groq-Powered Multi-Agent AI Business Assistant (`/assistant`) are implemented and verified. Phase 8 (Business Action Centre & Growth Simulator execution) is pending approval.
+**Phases 1–7 & Phase 9.1 Security Audit Complete** — Foundation, Editorial Design System, Data Ingestion & Dataset Management (`/data`), Deterministic Business Analytics Engine (`/`, `/sales`, `/finance`, `/customers`, `/inventory`), Machine Learning & Predictive Intelligence (`/predictions`), Groq-Powered Multi-Agent AI Business Assistant (`/assistant`), and system-wide testing/security hardening are implemented. Phase 8 (`/actions` Business Action Centre & `/simulator` Growth Simulator backend execution) currently has UI shells pending backend integration.
 
 ## License
 
